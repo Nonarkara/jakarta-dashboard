@@ -30,6 +30,13 @@ const OUT = process.argv[3] || "docs/msh";
 
 // The law's widths. 1024 has no height of its own in the law, so the height
 // used is recorded here, in the record, as the law asks.
+const buildResponse = await fetch(`${BASE}/app.js`, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+if (!buildResponse.ok) throw new Error(`MSH build read failed with HTTP ${buildResponse.status}`);
+const buildTag = /ATLAS_BUILD_TAG\s*=\s*"([^"]+)"/.exec(await buildResponse.text())?.[1];
+if (!buildTag || (process.env.EXPECTED_BUILD && process.env.EXPECTED_BUILD !== buildTag)) {
+  throw new Error(`MSH build mismatch. Expected ${process.env.EXPECTED_BUILD || 'a build tag'}, got ${buildTag || 'no build tag'}`);
+}
+
 const VIEWPORTS = [
   { w: 390, h: 844, note: "the law's phone size" },
   { w: 1024, h: 900, note: "the intermediate width; height 900 used" },
@@ -53,7 +60,7 @@ const ROUTES = [
   // arrive through — the one in a receipt, a message or a bookmark. It is
   // recorded here like any other, because the law asks for the interface a
   // reader actually gets.
-  { path: "/atlas?lens=waterways", name: "atlas-waterways", wait: 12000 },
+  { path: "/atlas?lens=waterways", name: "atlas-waterways", lens: "waterways" },
   { path: "/research", name: "research" },
 ];
 
@@ -346,23 +353,6 @@ async function measure() {
 
 const rows = [];
 
-/**
- * THE BUILD THIS RECORD IS ABOUT.
- *
- * A receipt that does not name the thing it measured cannot be checked
- * against anything. The deployed client declares its own build tag, so the
- * tag is READ FROM THE EDGE and written into the record. If it cannot be
- * read, the record says so — it never writes a tag it did not read.
- */
-let buildTag = null;
-try {
-  const src = await (await fetch(`${BASE}/app.js`)).text();
-  const m = /ATLAS_BUILD_TAG\s*=\s*"([^"]+)"/.exec(src);
-  if (m) buildTag = m[1];
-} catch {
-  buildTag = null;
-}
-
 for (const route of ROUTES) {
   for (const v of VIEWPORTS) {
     // A viewport that cannot be rendered is reported as UNVERIFIED, which is
@@ -371,7 +361,20 @@ for (const route of ROUTES) {
     try {
       await ensureBrowser();
       await page.setViewportSize({ width: v.w, height: v.h });
-      await page.goto(`${BASE}${route.path}`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
+      const response = await page.goto(`${BASE}${route.path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+      if (!response?.ok()) throw new Error(`route HTTP ${response?.status() ?? 'unknown'}`);
+      const identity = await page.evaluate(() => {
+        const style = document.querySelector('link[href*="/jakarta-design.css"]');
+        return { surface: document.body?.dataset.surface, tag: style && new URL(style.href).searchParams.get('v') };
+      });
+      const surface = route.name.startsWith('atlas') ? 'atlas' : route.name;
+      if (identity.surface !== 'jakarta-' + surface || identity.tag !== buildTag) {
+        throw new Error(`route identity mismatch for ${route.path} (${identity.surface || 'missing surface'}, ${identity.tag || 'missing build'})`);
+      }
+      await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded', undefined, { timeout: 15000 });
+      if (route.lens) {
+        await page.waitForFunction(lens => document.body.dataset.lens === lens, route.lens, { timeout: 15000 });
+      }
       // Atlas route (/atlas, /atlas?lens=...): serves index.html with MapLibre directly.
       // Wait for the loading overlay (#atlas-map-loading) to be hidden - max 4.5s per app.js.
       if (route.path.startsWith("/atlas")) {
@@ -418,11 +421,7 @@ const fmt = (n, u = "") => (n === null || n === undefined ? "—" : `${n}${u}`);
 const lines = [];
 lines.push("# MSH evidence — the deployed site");
 lines.push("");
-lines.push(
-  buildTag
-    ? `**Build:** \`${buildTag}\` — read from the deployed \`app.js\` at ${BASE}.`
-    : `**Build:** UNVERIFIED — the build tag could not be read from the deployed \`app.js\` at ${BASE}.`,
-);
+lines.push(`**Build:** \`${buildTag}\` — read from the deployed \`app.js\` at ${BASE}.`);
 lines.push(`**Method:** a real browser at the three widths the law names — 390 × 844, 1024 × **900** (the height used at 1024), 1440 × 900 — on every route.`);
 lines.push('**Screenshots:** ' + rows.filter(r => !r.unverified).map(r => `[${r.route} ${r.w}px](${path.basename(r.shot)})`).join(' · ') + ' — beside this record, so links survive relocation.');
 lines.push("");

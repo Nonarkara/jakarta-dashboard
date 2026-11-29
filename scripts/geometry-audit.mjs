@@ -28,32 +28,17 @@
 // What IS checked against them is the opposite failure: a box more than 2.5x the
 // height of its own text, and fixed bars over 15% of a phone's height.
 //
-// Needs Playwright, which this repo does not depend on:
-//   npm i --no-save playwright     or     PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs
-// It targets the deployed site on purpose: the Worker's own egress and edge
-// cache serve the data, so a run does not spend your IP's Open-Meteo allowance.
-import { mkdirSync, readdirSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+// Uses the repository's Playwright client and an installed Chrome browser.
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {panelReadiness} from './panel-readiness.mjs';
+import {findChrome, loadChromium} from './playwright-module.mjs';
 
 const url = (process.argv[2] ?? 'https://jakarta.nonarkara.org').replace(/\/$/, '');
 const outDir = process.argv[3] ?? 'docs/geometry';
 mkdirSync(outDir, { recursive: true });
 
-let chromium;
-try { ({ chromium } = await import('./playwright-module.mjs').then(m => m.loadChromium())); }
-catch { console.error('geometry-audit needs Playwright: npm i --no-save playwright, or set PLAYWRIGHT_MODULE'); process.exit(3); }
-function cachedShell() {
-  const root = join(homedir(), 'Library', 'Caches', 'ms-playwright');
-  try {
-    for (const d of readdirSync(root).filter(x => x.startsWith('chromium_headless_shell-')).sort().reverse()) {
-      const p = join(root, d, 'chrome-headless-shell-mac-arm64', 'chrome-headless-shell');
-      try { statSync(p); return p; } catch { /* older cache */ }
-    }
-  } catch { /* none: Playwright resolves its own */ }
-  return undefined;
-}
+const chromium = await loadChromium();
 
 // 390 and 375 are the common iPhones, 360 the most common Android, 320 the
 // smallest anyone still carries; 1440 is the desktop the chrome was drawn at.
@@ -65,7 +50,7 @@ const VIEWPORTS = [[390, 844], [375, 667], [360, 640], [320, 568], [1440, 900]];
 const LENSES = ['city', 'air', 'rain', 'haze', 'green', 'waterways', 'exposure', 'arrival', 'confidence', 'traffic', 'coverage'];
 const FLOWS = { air: 'wind10', rain: 'syn850', haze: 'haze850' };
 const failures = [], unverified = [];
-const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXEC || cachedShell(), headless: true, args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXEC || findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 for (const [W, H] of VIEWPORTS) {
   const phone = W <= 700;

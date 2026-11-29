@@ -8,16 +8,13 @@
 // controls row that rendered correctly and swallowed every click, a chart
 // whose bars were all 0.4% of a 500px track and could not be compared.
 //
-// Playwright is not a dependency of this repository and must not become one.
-// It is loaded from the sanctioned sibling checkout. If it is not there this
-// FAILS LOUDLY — it never quietly skips, because a gate that silently passes
-// when it cannot run is the exact defect class this file exists to catch.
+// Uses the repository's Playwright client and an installed Chrome browser.
 //
 // Usage:
 //   ATLAS_URL=https://jakarta.nonarkara.org node scripts/audit-rendered.mjs
 //   SHOT_DIR=docs/receipts node scripts/audit-rendered.mjs
 
-import { createRequire } from 'node:module';
+import {findChrome, loadChromium} from './playwright-module.mjs';
 import { mkdirSync } from 'node:fs';
 import {auditDashboardChrome} from './dashboard-chrome-audit.mjs';
 import {auditAtlasTextReflow} from './atlas-text-reflow-audit.mjs';
@@ -28,18 +25,9 @@ import {panelReadiness} from './panel-readiness.mjs';
 
 const BASE = process.env.ATLAS_URL || 'https://jakarta.nonarkara.org';
 const SHOTS = process.env.SHOT_DIR || '';
-const PLAYWRIGHT = process.env.PLAYWRIGHT_MODULE || process.env.PLAYWRIGHT_PATH || 'playwright-core';
 const CDP = process.env.CHROME_CDP || 'http://127.0.0.1:9656';
 
-let chromium;
-try {
-  ({ chromium } = await import(PLAYWRIGHT));
-} catch (e) {
-  console.error(`FATAL: cannot load Playwright from ${PLAYWRIGHT}.\n` +
-    `The rendered audit cannot run, and it will not report success without running.\n` +
-    `Set PLAYWRIGHT_PATH to a Playwright 1.64+ install. (${e.message})`);
-  process.exit(2);
-}
+const chromium = await loadChromium();
 
 // One shared browser, per the standing rule. Attach to the running instance;
 // start it only if nobody holds the port.
@@ -48,7 +36,7 @@ try {
   browser = await chromium.connectOverCDP(CDP);
 } catch {
   const { spawn } = await import('node:child_process');
-  const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const CHROME = findChrome();
   const child = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${new URL(CDP).port}`,
     `--user-data-dir=/tmp/one-shared-chrome-${new URL(CDP).port}`,
     '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'],
@@ -603,7 +591,7 @@ record('source-clock','time-driven evidence and accessible stable status',true,'
 await auditDashboardChrome(browser,BASE);
 record('dashboard composition','real map, compact accessible header, ledger actions and enlarged text',true,'three viewports and original-fault falsifiers');
 await auditAtlasTextReflow(browser,BASE);
-record('atlas at 200% text','all four phone edge controls remain usable',true,'real taps, visible bounds, and original grid overflow falsified');
+record('atlas at 200% text','all five phone edge controls remain usable',true,'real taps, visible bounds, and original grid overflow falsified');
 await auditCensusReadiness(browser);
 record('census readiness','document arrival independent of animation frames',true,'actual reader and original RAF-dependency falsifier');
 await browser.close();

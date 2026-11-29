@@ -1727,20 +1727,9 @@ async function boot() {
   }
   setupInspect();
 
-  // "Ready" has to mean the LAYOUT is final, not just that the map is up.
-  // The display faces are served with font-display: swap, so they arrive
-  // after first paint and change the header's text metrics — and the header
-  // wraps, so its height changes by a whole line. A consumer that trusted
-  // "ready" and measured the page then saw one page in the measuring window
-  // and a different page in the next: the spatial gate failed on one run and
-  // passed on the next, on the same commit. So the signal waits for the
-  // faces: the layout that is announced is the layout that stays.
-  async function onMapReady() {
-    try {
-      if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    } catch {
-      /* a browser without the Font Loading API measures what it has */
-    }
+  // Start the map when its style is available. Screen audits wait for font
+  // and layout readiness separately from the map's command handshake.
+  function onMapReady() {
     try {
       applyAllLayers();
     } catch (e) {
@@ -1851,6 +1840,7 @@ window.addEventListener('atlas:language', function () {
   const observer = new ResizeObserver(function () {
     if (header) document.documentElement.style.setProperty('--atlas-header-height', header.getBoundingClientRect().height + 'px');
     if (toolbar) document.documentElement.style.setProperty('--atlas-toolbar-height', toolbar.getBoundingClientRect().height + 'px');
+    if (viewport) document.documentElement.style.setProperty('--atlas-map-top', viewport.getBoundingClientRect().top + 'px');
     if (watch) document.documentElement.style.setProperty('--atlas-watch-height', watch.getBoundingClientRect().height + 'px');
     const nextSize=viewportSize();
     if (mapInstance && nextSize!==lastViewportSize) { mapInstance.resize();lastViewportSize=nextSize; }

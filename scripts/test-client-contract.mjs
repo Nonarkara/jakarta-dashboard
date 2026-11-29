@@ -65,6 +65,7 @@ async function scenario(mode) {
     fetch: async path => Response.json(feeds[path]), requestAnimationFrame: cb => cb(),
     setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
   });
+  if (mode === 'normal') context.document.fonts = { ready: new Promise(() => {}) };
   vm.runInContext(layout, context);
   vm.runInContext(app, context);
   // The drawer no longer has to be a DIRECT child of the map wrap: it now sits
@@ -115,7 +116,8 @@ async function scenario(mode) {
   if (mode !== 'normal') assert.match(get('atlas-map-status').textContent, /unavailable/);
   else {
     const map = vm.runInContext('mapInstance', context);
-    assert.ok(map.getLayer('jkt-buildings')); assert.ok(map.getLayer('jkt-landmarks-3d'));
+    assert.ok(messages.some(message => message.event === 'ready'), 'a pending font cannot hold the map command handshake');
+    assert.ok(map.getLayer('jkt-buildings'), 'a pending font cannot hold the source layers'); assert.ok(map.getLayer('jkt-landmarks-3d'));
     assert.equal(map.getSource('jkt-aqi-src').data.features.length, 1);
     assert.ok(map.getLayer('rail-line') && map.getLayer('rail-stations'), 'rail loads from the OSM file');
     vm.runInContext('setLayerVisible("rail-stations", false)', context);

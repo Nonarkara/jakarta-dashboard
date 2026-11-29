@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 const phone = { width: 390, height: 844 };
 const controls = {
   header: '.atlas-menu > summary',
+  evidence: '#atlas-lens-evidence > summary',
   layers: '.atlas-layers summary',
   watch: '.atlas-watch-shell > summary',
   quick: '.atlas-quick-details > summary',
@@ -45,6 +46,11 @@ export async function auditAtlasTextReflow(browser, base) {
       const summary = page.locator(selector).first();
       await summary.tap({ timeout: 20000 });
       assert.ok(await summary.evaluate(el => el.parentElement.open), `${selector} opens at 200% text`);
+      if (selector === controls.evidence) {
+        const trigger = await summary.boundingBox();
+        const panel = await page.locator('.atlas-lens-popup').boundingBox();
+        assert.ok(trigger && panel && panel.y >= trigger.y + trigger.height, 'open evidence leaves its own close control clear');
+      }
       if (selector === controls.header) {
         const menu = await page.locator('#atlas-menu > .atlas-menu-body').boundingBox();
         assert.ok(menu && menu.x >= 0 && menu.x + menu.width <= phone.width, 'open Controls panel fits the viewport');

@@ -10,19 +10,11 @@
 // the gates drive the Chrome that is already installed on the machine, so
 // nothing needs to download a browser.
 import { existsSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const CANDIDATES = [
   process.env.PLAYWRIGHT_MODULE,
   process.env.PLAYWRIGHT_PATH,
-  'playwright',
   'playwright-core',
-  // The sibling checkout, last: a convenience on the machine that has it,
-  // never a requirement.
-  '/Users/nonarkara/Projects/dashboards/HCMC/node_modules/playwright/index.mjs',
 ].filter(Boolean);
 
 /**
@@ -33,9 +25,8 @@ const CANDIDATES = [
 export async function loadChromium() {
   const tried = [];
   for (const candidate of CANDIDATES) {
-    const specifier = candidate.startsWith('/') || candidate.startsWith('.') ? candidate : candidate;
     try {
-      const module = await import(specifier);
+      const module = await import(candidate);
       if (module?.chromium) return module.chromium;
       tried.push(`${candidate} — loaded, but it exports no chromium`);
     } catch (error) {
@@ -49,12 +40,15 @@ export async function loadChromium() {
   );
 }
 
-/** True when this repository's own install is the one that would be used. */
-export function usesLocalInstall() {
-  try {
-    return existsSync(path.join(ROOT, 'node_modules', 'playwright-core', 'package.json')) ||
-      existsSync(path.join(ROOT, 'node_modules', 'playwright', 'package.json'));
-  } catch {
-    return false;
-  }
+export function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+  ].filter(Boolean);
+  const executable = candidates.find(candidate => existsSync(candidate));
+  if (!executable) throw new Error('Chrome is unavailable. Set CHROME_PATH to an installed Chrome or Chromium.');
+  return executable;
 }

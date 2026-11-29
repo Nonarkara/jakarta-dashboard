@@ -96,6 +96,7 @@ try {
   const { spawnSync } = await import('node:child_process');
   const run = env => spawnSync('node', [new URL('./require-release-gate.mjs', import.meta.url).pathname], { env, encoding: 'utf8' });
   assert.notEqual(run({ PATH: process.env.PATH }).status, 0, 'a hand deploy is refused');
+  assert.equal(run({ PATH: process.env.PATH, npm_lifecycle_event: 'dev' }).status, 0, 'npm run dev can build locally');
   assert.equal(run({ PATH: process.env.PATH, RELEASE_GATE: '1' }).status, 0, 'the release script is allowed');
 }
 

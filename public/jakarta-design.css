@@ -541,7 +541,7 @@ body.atlas-workbench #atlas-lens-evidence > summary { display:flex; align-items:
    (flood monitoring carries 1812px) from swallowing a tall screen.
    MSH: zero gradients. The fade mask is replaced by a bottom border + padding
    strategy; the content simply scrolls and the last line sits on its padding. */
-body.atlas-workbench .atlas-lens-popup { position:fixed; top:calc(var(--atlas-header-row) + var(--atlas-lenses-row) + 56px); left:8px; width:min(240px,calc(100vw - 16px)); max-height:min(84svh,calc(100svh - 208px)); overflow:auto; z-index:65; border:1px solid var(--line); background:var(--bg); padding-bottom:26px; }
+body.atlas-workbench .atlas-lens-popup { position:fixed; top:max(calc(var(--atlas-header-row) + var(--atlas-lenses-row) + 56px), calc(var(--atlas-map-top, 0px) + 4px)); left:8px; width:min(240px,calc(100vw - 16px)); max-height:min(84svh,calc(100svh - 208px)); overflow:auto; z-index:65; border:1px solid var(--line); background:var(--bg); padding-bottom:26px; }
 body.atlas-workbench.atlas-embedded .atlas-lens-popup { top:var(--atlas-lenses-row); }
 body.atlas-workbench #atlas-lens-evidence[open] .atlas-lens-popup .atlas-lens-context { display:block; position:static; width:auto; padding:8px; border:0; border-bottom:1px solid var(--line); background:var(--bg-raised); }
 body.atlas-workbench .atlas-lens-context > * { display:block; font-size:12px; }

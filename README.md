@@ -4,7 +4,7 @@ Dedicated to **Kiki Yunita** of the Jakarta Investment Agency.
 
 Live: **https://jakarta.nonarkara.org** · complete atlas: **https://jakarta.nonarkara.org/atlas**
 
-Private repository: https://github.com/Nonarkara/jakarta-dashboard. The original atlas history and documentation below are retained. Deploy this repository for the main domain; the separate atlas repository remains a source archive and should not overwrite the dashboard Worker.
+Repository: https://github.com/Nonarkara/jakarta-dashboard. The original atlas history and documentation below are retained. Deploy this repository for the main domain; the separate atlas repository remains a source archive and should not overwrite the dashboard Worker.
 
 The Bahasa Indonesia / English dashboard follows the HCMC observation–map–bulletin arrangement, with Jakarta's Palette 267 coastal/green/yellow relationship and the owner-selected CTAN Universa display face with Source Sans 3 for reading. It adds five official BMKG kelurahan forecasts, dated weather warnings for DKI/Jawa Barat/Banten, the latest Indonesia earthquake, PetaBencana report counts, searchable official TransJakarta scheduled routes and stops, and dated Jakarta Satu health/school reference points. Source, tier and time remain visible; missing inputs never become a safety claim.
 
@@ -105,7 +105,7 @@ showing a colour.
 ```bash
 npm install
 npm run verify && npm run typecheck && npm test
-npx wrangler dev                                    # local; seed the preview bucket first
+npm run dev                                         # local; seed the preview bucket first
 npm run release                                     # the only deploy path: gates, deploy, byte checks, live smokes
 ```
 

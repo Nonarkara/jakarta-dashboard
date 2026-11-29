@@ -42,7 +42,7 @@ for (const match of html.matchAll(/(?:aria-label|title)="([^"]+)"/g)) {
 window.AtlasLanguage.set('id');
 assert.equal(window.AtlasLanguage.translate('US AQI 165, PM2.5 45 µg/m³'), 'AQI AS 165, PM2.5 45 µg/m³');
 assert.equal(window.AtlasLanguage.translate('Open-Meteo / CAMS · model-estimate'), 'Open-Meteo / CAMS · perkiraan model');
-assert.equal(window.AtlasLanguage.translate('Private repository'), 'Repositori privat');
+assert.equal(window.AtlasLanguage.translate('Source repository'), 'Repositori sumber');
 
 // Research translations are explicit presentation views; the source stays exact.
 vm.runInContext(fs.readFileSync(new URL('../public/reference-language.js',import.meta.url),'utf8'),context);

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 # Serialize deploys: two agents deploying over each other leave the edge with
 # bytes that cannot be traced to one commit. mkdir is atomic on POSIX.
-LOCK=.deploy-locked
+LOCK="$(git rev-parse --path-format=absolute --git-common-dir)/jakarta-deploy.lock"
 if ! mkdir "$LOCK"; then
   echo "release refused: another deploy holds the lock" >&2
   echo "if no deploy is actually running (a SIGKILL left this behind): rmdir $LOCK" >&2
@@ -16,9 +16,19 @@ fi
 # After the deploy step, any failure leaves the edge live with an unverified
 # stamp; the operator must see that state, not just a bare non-zero exit.
 DEPLOYED_BUILD=""
+RELEASE_SOURCE="$(git rev-parse HEAD)"
+STAMPED=(public/app.js public/index.html public/research.html public/dashboard.html public/dashboard.js)
 on_exit() {
   local code=$?
-  if [ -f "$LOCK/inputs.json" ]; then unlink "$LOCK/inputs.json"; fi
+  if [ -f "$LOCK/inputs.json" ]; then
+    if [ "$code" -ne 0 ] && [ -z "$DEPLOYED_BUILD" ] &&
+      [ "$(git rev-parse HEAD)" = "$RELEASE_SOURCE" ] &&
+      node scripts/release-snapshot.mjs check "$LOCK/inputs.json"; then
+      # Only discard this attempt's stamp if all frozen inputs still match.
+      git restore --source="$RELEASE_SOURCE" --worktree -- "${STAMPED[@]}" || true
+    fi
+    unlink "$LOCK/inputs.json"
+  fi
   rmdir "$LOCK" 2>/dev/null || true
   if [ "$code" -ne 0 ] && [ -n "$DEPLOYED_BUILD" ]; then
     echo "release FAILED after the bytes went live at ${DEPLOYED_BUILD}." >&2
@@ -30,9 +40,13 @@ on_exit() {
 trap on_exit EXIT
 
 check_clean() {
+  if [ "$(git rev-parse HEAD)" != "$RELEASE_SOURCE" ]; then
+    echo "release refused: HEAD changed during verification." >&2
+    exit 1
+  fi
   # Untracked files under public/ and src/ ship with `wrangler deploy` too, so
   # they count as uncommitted: the edge must match a commit exactly.
-  if ! git diff --quiet || ! git diff --cached --quiet || [ -n "$(git status --porcelain --untracked-files=all -- public src)" ]; then
+  if ! git diff --quiet || ! git diff --cached --quiet || [ -n "$(git ls-files --others -- public src)" ]; then
     echo "release refused: uncommitted changes. Commit, then deploy." >&2
     git diff --stat >&2
     exit 1
@@ -54,11 +68,18 @@ bash scripts/gate-local.sh
 # not only at the gate.
 check_clean
 npm run stamp
+CANDIDATE_BUILD="$(node --input-type=module -e 'import {readFileSync} from "node:fs"; console.log(readFileSync("public/app.js", "utf8").match(/const ATLAS_BUILD_TAG = "([^"]+)"/)[1])')"
 node scripts/release-snapshot.mjs write "$LOCK/inputs.json"
 RELEASE_GATE=1 npx wrangler deploy
 
 # From here on the edge is live: remember the build so a later failure can say so.
-DEPLOYED_BUILD="$(node --input-type=module -e 'import {readFileSync} from "node:fs"; console.log(readFileSync("public/app.js", "utf8").match(/const ATLAS_BUILD_TAG = "([^"]+)"/)[1])')"
+DEPLOYED_BUILD="$CANDIDATE_BUILD"
+if [ "$(git rev-parse HEAD)" != "$RELEASE_SOURCE" ]; then
+  echo "release receipt refused: HEAD changed during upload." >&2
+  exit 1
+fi
+
+node scripts/release-snapshot.mjs check "$LOCK/inputs.json"
 
 # The stamp rewrites the asset cache-busters, so the tree is dirty by design once
 # a deploy runs. Commit exactly those four stamped files now, straight after the
@@ -70,7 +91,6 @@ DEPLOYED_BUILD="$(node --input-type=module -e 'import {readFileSync} from "node:
 #
 # Commit with a pathspec, never `git add -A`: a bare commit would sweep anything a
 # parallel agent staged mid-release. RELEASE_AGENT names the runner.
-STAMPED=(public/app.js public/index.html public/research.html public/dashboard.html public/dashboard.js)
 if ! git diff --quiet HEAD -- "${STAMPED[@]}"; then
   git add -- "${STAMPED[@]}"
   git commit -q -m "chore: stamp build $(node --input-type=module -e 'import {readFileSync} from "node:fs"; console.log(readFileSync("public/app.js", "utf8").match(/const ATLAS_BUILD_TAG = "([^"]+)"/)[1])')" -m "Agent: ${RELEASE_AGENT:-unattributed-release}" -- "${STAMPED[@]}"
