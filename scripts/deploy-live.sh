@@ -29,6 +29,7 @@ on_exit() {
     fi
     unlink "$LOCK/inputs.json"
   fi
+  if [ -f "$LOCK/stamp-index" ]; then unlink "$LOCK/stamp-index"; fi
   rmdir "$LOCK" 2>/dev/null || true
   if [ "$code" -ne 0 ] && [ -n "$DEPLOYED_BUILD" ]; then
     echo "release FAILED after the bytes went live at ${DEPLOYED_BUILD}." >&2
@@ -89,11 +90,20 @@ node scripts/release-snapshot.mjs check "$LOCK/inputs.json"
 # left the stamp uncommitted — a dirty tree that refused the next release. The
 # stamp is a fact about the deploy, not a verdict on it.
 #
-# Commit with a pathspec, never `git add -A`: a bare commit would sweep anything a
-# parallel agent staged mid-release. RELEASE_AGENT names the runner.
+# Build the receipt from verified index blobs and update HEAD only if its
+# parent is still the tested source. A parallel working-tree change after the
+# hash check cannot alter that tree, and unrelated staged work stays outside it.
 if ! git diff --quiet HEAD -- "${STAMPED[@]}"; then
-  git add -- "${STAMPED[@]}"
-  git commit -q -m "chore: stamp build $(node --input-type=module -e 'import {readFileSync} from "node:fs"; console.log(readFileSync("public/app.js", "utf8").match(/const ATLAS_BUILD_TAG = "([^"]+)"/)[1])')" -m "Agent: ${RELEASE_AGENT:-unattributed-release}" -- "${STAMPED[@]}"
+  STAMP_TREE="$(
+    export GIT_INDEX_FILE="$LOCK/stamp-index"
+    git read-tree "$RELEASE_SOURCE" &&
+      git add -- "${STAMPED[@]}" &&
+      node scripts/release-snapshot.mjs check-index "$LOCK/inputs.json" "${STAMPED[@]}" &&
+      git write-tree
+  )"
+  STAMP_COMMIT="$(git commit-tree "$STAMP_TREE" -p "$RELEASE_SOURCE" -m "chore: stamp build $DEPLOYED_BUILD" -m "Agent: ${RELEASE_AGENT:-unattributed-release}")"
+  git update-ref -m "release stamp $DEPLOYED_BUILD" HEAD "$STAMP_COMMIT" "$RELEASE_SOURCE"
+  git reset --quiet HEAD -- "${STAMPED[@]}"
 fi
 
 node scripts/release-snapshot.mjs check "$LOCK/inputs.json"

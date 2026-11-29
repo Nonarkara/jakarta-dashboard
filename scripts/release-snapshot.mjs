@@ -31,11 +31,14 @@ export function changedReleaseInputs(root, snapshot) {
 
 if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const [mode,file]=process.argv.slice(2);
-  if (!['write','check'].includes(mode)||!file) throw new Error('usage: release-snapshot.mjs write|check FILE');
+  if (!['write','check','check-index'].includes(mode)||!file) throw new Error('usage: release-snapshot.mjs write|check|check-index FILE [PATH ...]');
   if (mode==='write') {
     writeFileSync(file,JSON.stringify(snapshotRelease(process.cwd())),{flag:'wx'});
   } else {
-    const changed=changedReleaseInputs(process.cwd(),JSON.parse(readFileSync(file,'utf8')));
+    const frozen = JSON.parse(readFileSync(file, 'utf8'));
+    const changed = mode === 'check-index'
+      ? process.argv.slice(4).filter(path => createHash('sha256').update(execFileSync('git', ['show', ':' + path])).digest('hex') !== frozen[path])
+      : changedReleaseInputs(process.cwd(), frozen);
     if(changed.length) throw new Error('Release inputs changed after stamping; do not commit a false deploy receipt: '+changed.join(', '));
   }
 }
