@@ -436,3 +436,38 @@ were right, and all three were blind: they measured how *tall* a chrome band is 
 whether the band's *content fits inside it*. The clock now yields to the navigation below 1600px,
 the navigation takes a row of its own below 1100px, and the census grew that axis — which caught the
 defect on its first run, in exactly the widths where the navigation was being cut.
+
+## 30 November 2026 · What the audit could not see, and what it measured anyway
+
+The release gate is green on `main`, and running the canonical list from a clean
+`npm ci` confirms it: the secret scan, typecheck, the contract checks, the whole
+test suite, the spatial gate and its falsifier, the chrome census and its
+falsifier. The census is in CI now, and Playwright is this repository's own
+devDependency, so the browser gates no longer depend on a sibling checkout.
+
+One thing was worth checking rather than accepting. The spatial gate's verdict
+had been flipping on the same commit — it failed once and passed once, the
+atlas's page-tools row growing 33px, a whole wrapped line. The cause was not a
+flaky instrument: the display faces are served with `font-display: swap`, so
+they arrive after first paint, change the header's text metrics, and the header
+wraps. A consumer that trusted "ready" and measured the page saw one page in
+the measuring window and a different page in the next. The atlas's ready
+handshake now waits for the faces, so the layout that is announced is the
+layout that stays, and the gate stopped flipping.
+
+The lesson is about probes rather than pages. `text-size-adjust` applies in a
+mobile context only: a desktop probe that sets it to 200% sees the computed
+style say 200% and every measurement stay identical. I nearly called the
+atlas's 200%-text audit vacuous on that evidence; re-run with a mobile
+context, the font went 12px → 24px and the layout reflowed, and the audit was
+right while my probe was invalid. Before trusting that a harness tested
+something, check what the probe actually changed: the computed style is what
+you set, and a measured quantity is what the reader gets. Only the second is
+evidence.
+
+What remains visible rather than fixed: at 200% text the open Evidence panel
+covers the "Around here" watch control. It is measured now (the panel opens at
+the map's top + 4px; the watch floats on that map, so the panel necessarily
+covers it), and no gate checks it. The fix is a design question — which panel
+wins — and it moves the Evidence panel at every width, so it is the owner's
+call rather than a quiet CSS edit here.
