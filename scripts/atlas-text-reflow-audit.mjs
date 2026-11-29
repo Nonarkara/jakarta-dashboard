@@ -50,6 +50,10 @@ export async function auditAtlasTextReflow(browser, base) {
         const trigger = await summary.boundingBox();
         const panel = await page.locator('.atlas-lens-popup').boundingBox();
         assert.ok(trigger && panel && panel.y >= trigger.y + trigger.height, 'open evidence leaves its own close control clear');
+        const oldOffset = await page.addStyleTag({ content: 'body.atlas-workbench .atlas-lens-popup { top:calc(var(--atlas-header-row) + var(--atlas-lenses-row) + 56px) !important; }' });
+        const covered = await page.locator('.atlas-lens-popup').boundingBox();
+        assert.ok(covered && covered.y < trigger.y + trigger.height, 'the original offset must overlap the enlarged trigger');
+        await oldOffset.evaluate(style => style.remove());
       }
       if (selector === controls.header) {
         const menu = await page.locator('#atlas-menu > .atlas-menu-body').boundingBox();
