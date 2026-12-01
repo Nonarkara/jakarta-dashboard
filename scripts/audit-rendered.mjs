@@ -42,7 +42,7 @@ try {
     '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'],
     { detached: true, stdio: 'ignore' });
   child.unref();
-  for (let i = 0; i < 40 && !browser; i++) {
+  for (let i = 0; i < 240 && !browser; i++) { // 120 s: a busy machine starts Chrome slowly
     await new Promise((r) => setTimeout(r, 500));
     try { browser = await chromium.connectOverCDP(CDP); } catch { /* not up yet */ }
   }
