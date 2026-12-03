@@ -4,6 +4,7 @@ import { handleHydrology } from "./hydrology.js";
 import { handleJakarta } from "./jakarta.js";
 import { checkRateLimit } from "./rate-limit.js";
 import type { RateLimitEnv } from "./rate-limit.js";
+import { globalSingleFlight } from "./cache-single-flight.js";
 // Cloudflare Worker entry for jakarta-3d-atlas.
 //
 // The atlas is a static SPA in public/ (no build step). The Worker exists to
@@ -418,13 +419,18 @@ async function fetchEnvironmentProvider(url: string, format: "json" | "text", tt
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(url);
   try { const hit = await cache.match(key); if (hit) return await hit.json(); } catch {}
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs ?? (format === "text" ? 30000 : 20000)) });
-    if (!response.ok) return null;
-    const data = { body: format === "json" ? await response.json() : await response.text(), fetchedAt: new Date().toISOString() };
-    try { await cache.put(key, Response.json(data, { headers: { "cache-control": `public, max-age=${ttl}` } })); } catch {}
-    return data;
-  } catch { return null; }
+
+  // Single-flight: only one fetch runs per URL at a time. Concurrent
+  // callers await the same promise, preventing a stampede on cache miss.
+  return globalSingleFlight.cached(url, async () => {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs ?? (format === "text" ? 30000 : 20000)) });
+      if (!response.ok) return null;
+      const data = { body: format === "json" ? await response.json() : await response.text(), fetchedAt: new Date().toISOString() };
+      try { await cache.put(key, Response.json(data, { headers: { "cache-control": `public, max-age=${ttl}` } })); } catch {}
+      return data;
+    } catch { return null; }
+  });
 }
 function normalizedUtc(time: unknown): string | null {
   if (typeof time !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z?$/.test(time)) return null;
@@ -745,15 +751,20 @@ async function handleFires(): Promise<Response> {
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request("https://jakarta-atlas.internal/api/atlas/fires/v2");
   try { const hit = await cache.match(key); if (hit) return hit; } catch {}
-  const feed = await fetchEnvironmentProvider(FIRMS_URL, "text", 1800);
-  const features = parseFires(feed?.body);
-  if (!features) return jsonResponse({ error: "fires_unavailable" }, { status: 503 });
-  const response = jsonResponse({ type: "FeatureCollection", features, count: features.length, bbox: HAZE_BBOX,
-    source: "NASA FIRMS (NOAA-20 VIIRS 375 m)", tier: "satellite-detection", windowHours: 24,
-    fetchedAt: feed?.fetchedAt ?? null, sourceUrl: "https://firms.modaps.eosdis.nasa.gov/" },
-    { headers: { "cache-control": "public, max-age=900" } });
-  try { await cache.put(key, response.clone()); } catch {}
-  return response;
+
+  // Single-flight for the composed response (fetch + parse). The underlying
+  // fetchEnvironmentProvider already has its own single-flight on the raw CSV.
+  return globalSingleFlight.cached("fires-composed", async () => {
+    const feed = await fetchEnvironmentProvider(FIRMS_URL, "text", 1800);
+    const features = parseFires(feed?.body);
+    if (!features) return jsonResponse({ error: "fires_unavailable" }, { status: 503 });
+    const response = jsonResponse({ type: "FeatureCollection", features, count: features.length, bbox: HAZE_BBOX,
+      source: "NASA FIRMS (NOAA-20 VIIRS 375 m)", tier: "satellite-detection", windowHours: 24,
+      fetchedAt: feed?.fetchedAt ?? null, sourceUrl: "https://firms.modaps.eosdis.nasa.gov/" },
+      { headers: { "cache-control": "public, max-age=900" } });
+    try { await cache.put(key, response.clone()); } catch {}
+    return response;
+  });
 }
 
 function aqiCategory(aqi: number): string {

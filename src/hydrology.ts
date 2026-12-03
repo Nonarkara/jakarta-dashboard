@@ -38,6 +38,17 @@ async function publicFetch(url: string, format: 'json'|'text') {
   if (!response.ok) throw new Error('publisher '+response.status);
   return format==='json'?response.json():response.text();
 }
+
+// Minimal single-flight cache (inline, no relative import).
+const inFlight = new Map<string, Promise<unknown>>();
+async function singleFlight(key: string, fetcher: () => Promise<unknown>): Promise<unknown> {
+  const existing = inFlight.get(key);
+  if (existing) return existing;
+  const promise = fetcher().finally(() => inFlight.delete(key));
+  inFlight.set(key, promise);
+  return promise;
+}
+
 async function cached(key: string, fetcher: () => Promise<unknown>) {
   const cache = (caches as unknown as {default:Cache}).default;
   const request = new Request('https://jakarta.nonarkara.org/api/cache/'+key);
@@ -46,16 +57,21 @@ async function cached(key: string, fetcher: () => Promise<unknown>) {
   let hit: Response | undefined;
   try { hit = await cache.match(request); } catch { hit = undefined; }
   if (hit) return hit;
-  let payload: unknown;
-  try { payload = await fetcher(); }
-  catch { return Response.json({available:false,checkedAt:new Date().toISOString(),error:'Publisher unavailable; no zero flow is assumed.'},{status:503,headers:{'cache-control':'no-store'}}); }
-  if (payload && typeof payload === 'object' && (payload as {available?:boolean}).available === false)
-    return Response.json(payload,{status:503,headers:{'cache-control':'no-store'}});
-  let response: Response;
-  try { response = Response.json(payload,{headers:{'cache-control':'public,max-age=300'}}); }
-  catch { return Response.json({available:false,checkedAt:new Date().toISOString(),error:'Response could not be serialised.'},{status:503,headers:{'cache-control':'no-store'}}); }
-  try { await cache.put(request,response.clone()); } catch { /* cache write fault is not a data fault */ }
-  return response;
+
+  // Single-flight: only one fetcher runs per key at a time. Concurrent
+  // callers await the same promise, preventing a stampede on cache miss.
+  return singleFlight(key, async () => {
+    let payload: unknown;
+    try { payload = await fetcher(); }
+    catch { return Response.json({available:false,checkedAt:new Date().toISOString(),error:'Publisher unavailable; no zero flow is assumed.'},{status:503,headers:{'cache-control':'no-store'}}); }
+    if (payload && typeof payload === 'object' && (payload as {available?:boolean}).available === false)
+      return Response.json(payload,{status:503,headers:{'cache-control':'no-store'}});
+    let response: Response;
+    try { response = Response.json(payload,{headers:{'cache-control':'public,max-age=300'}}); }
+    catch { return Response.json({available:false,checkedAt:new Date().toISOString(),error:'Response could not be serialised.'},{status:503,headers:{'cache-control':'no-store'}}); }
+    try { await cache.put(request,response.clone()); } catch { /* cache write fault is not a data fault */ }
+    return response;
+  });
 }
 export async function handleHydrology(request: Request, env: Env) {
   const url=new URL(request.url);
@@ -110,7 +126,7 @@ export async function handleHydrology(request: Request, env: Env) {
     const validAt=`${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6,8)}T${date.slice(8,10)}:00:00Z`;
     if(!Number.isFinite(Date.parse(validAt))||Date.parse(validAt)>Date.now()+6*3600000)throw new Error('invalid run time');
     if(Date.parse(validAt)<Date.now()-72*3600000)throw new Error('stale model run');
-    return {available:true,date,validAt,checkedAt:new Date().toISOString(),tier:'hydrological-model',source:'JAXA Today’s Earth TE-Global v2 monitor',sourceUrl:'https://www.eorc.jaxa.jp/water/map/index.html?area=global',resolution:'0.1° / approximately 10 km',products:[{id:'OUTFLW',units:'m³/s',name:'Model discharge'},{id:'FLDFRC',units:'fraction',name:'Model flood fraction'}],note:'Satellite-informed model; not a satellite observation or street-level inundation confirmation.'};
+    return {available:true,date,validAt,checkedAt:new Date().toISOString(),tier:'hydrological-model',source:'JAXA Today\'s Earth TE-Global v2 monitor',sourceUrl:'https://www.eorc.jaxa.jp/water/map/index.html?area=global',resolution:'0.1° / approximately 10 km',products:[{id:'OUTFLW',units:'m³/s',name:'Model discharge'},{id:'FLDFRC',units:'fraction',name:'Model flood fraction'}],note:'Satellite-informed model; not a satellite observation or street-level inundation confirmation.'};
   });
   if(url.pathname==='/api/atlas/jaxa-tile'){
     const product=url.searchParams.get('product'),date=url.searchParams.get('date');

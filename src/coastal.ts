@@ -62,6 +62,17 @@ async function boundedJson(response: Response) {
   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
   return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
 }
+
+// Minimal single-flight cache (inline, no relative import).
+const inFlight = new Map<string, Promise<unknown>>();
+async function singleFlight(key: string, fetcher: () => Promise<unknown>): Promise<unknown> {
+  const existing = inFlight.get(key);
+  if (existing) return existing;
+  const promise = fetcher().finally(() => inFlight.delete(key));
+  inFlight.set(key, promise);
+  return promise;
+}
+
 export async function handleCoastal() {
   const cacheKey=new Request('https://jakarta.nonarkara.org/api/cache/coastal-v1');
   const now=Date.now();let cache:Cache|undefined;
@@ -71,13 +82,18 @@ export async function handleCoastal() {
     const hit=await cache?.match(cacheKey);
     if(hit){const stored=await hit.json() as {savedAt?:unknown;raw?:unknown};if(typeof stored.savedAt==='number'&&stored.savedAt<=now&&now-stored.savedAt<CACHE_MS){const body=cleanCoastal(stored.raw,now);if(body.available)return Response.json(body,{headers:{'cache-control':'public,max-age=60'}});}}
   }catch{/* cache failure does not erase the provider */}
-  try {
-    const upstream=await fetch(API_URL,{signal:AbortSignal.timeout(12000),headers:{accept:'application/json'}});
-    const raw=await boundedJson(upstream),body=cleanCoastal(raw,Date.now());
-    if(!body.available)return Response.json(body,{status:503,headers:{'cache-control':'no-store'}});
-    try{await cache?.put(cacheKey,Response.json({savedAt:Date.now(),raw},{headers:{'cache-control':'public,max-age=300'}}));}catch{/* fetched evidence survives cache write faults */}
-    return Response.json(body,{headers:{'cache-control':'public,max-age=60'}});
-  }catch{
-    return Response.json({...base(Date.now()),available:false,stale:false,issuedAt:null,validFrom:null,validTo:null,points:[],error:'BMKG port forecast unavailable; no zero tide or wave height is assumed.'},{status:503,headers:{'cache-control':'no-store'}});
-  }
+
+  // Single-flight for the upstream fetch + parse. Concurrent callers
+  // await the same promise, preventing a stampede on cache miss.
+  return singleFlight("coastal-v1", async () => {
+    try {
+      const upstream=await fetch(API_URL,{signal:AbortSignal.timeout(12000),headers:{accept:'application/json'}});
+      const raw=await boundedJson(upstream),body=cleanCoastal(raw,Date.now());
+      if(!body.available)return Response.json(body,{status:503,headers:{'cache-control':'no-store'}});
+      try{await cache?.put(cacheKey,Response.json({savedAt:Date.now(),raw},{headers:{'cache-control':'public,max-age=300'}}));}catch{/* fetched evidence survives cache write faults */}
+      return Response.json(body,{headers:{'cache-control':'public,max-age=60'}});
+    }catch{
+      return Response.json({...base(Date.now()),available:false,stale:false,issuedAt:null,validFrom:null,validTo:null,points:[],error:'BMKG port forecast unavailable; no zero tide or wave height is assumed.'},{status:503,headers:{'cache-control':'no-store'}});
+    }
+  });
 }
