@@ -32,6 +32,9 @@ async function singleFlight(key, fetcher) {
   return promise;
 }
 
+/**
+ * @returns {Promise<Response>}
+ */
 export async function handleHazeReceptors() {
   const now=Date.now(),key=new Request('https://jakarta-atlas.internal/nea-pm25-v1');
   let cache;try{cache=caches.default;}catch{}
@@ -51,6 +54,10 @@ export async function handleHazeReceptors() {
    const data=cleanReceptors(raw,now);return json(data,data.available?200:503);
   }catch{return json({...cleanReceptors(null,now),error:'Official receptor feed unavailable; no model substituted'},503);}
 }
+/**
+ * @param {Request} request
+ * @returns {Promise<Response>}
+ */
 export async function handleAsmcGraphic(request) {
   const kind=new URL(request.url).searchParams.get('product'),product=ASMC[kind];
   if(!product)return json({error:'Unknown ASMC product'},400);

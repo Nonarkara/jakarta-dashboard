@@ -41,9 +41,9 @@ async function publicFetch(url: string, format: 'json'|'text') {
 
 // Minimal single-flight cache (inline, no relative import).
 const inFlight = new Map<string, Promise<unknown>>();
-async function singleFlight(key: string, fetcher: () => Promise<unknown>): Promise<unknown> {
+async function singleFlight<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
   const existing = inFlight.get(key);
-  if (existing) return existing;
+  if (existing) return existing as Promise<T>;
   const promise = fetcher().finally(() => inFlight.delete(key));
   inFlight.set(key, promise);
   return promise;
@@ -73,7 +73,7 @@ async function cached(key: string, fetcher: () => Promise<unknown>) {
     return response;
   });
 }
-export async function handleHydrology(request: Request, env: Env) {
+export async function handleHydrology(request: Request, env: Env): Promise<Response> {
   const url=new URL(request.url);
   if(url.pathname==='/api/atlas/traffic-stream'||url.pathname.startsWith('/api/atlas/traffic-stream/')) {
     const pathParts=url.pathname.slice('/api/atlas/traffic-stream/'.length).split('/');

@@ -65,15 +65,15 @@ async function boundedJson(response: Response) {
 
 // Minimal single-flight cache (inline, no relative import).
 const inFlight = new Map<string, Promise<unknown>>();
-async function singleFlight(key: string, fetcher: () => Promise<unknown>): Promise<unknown> {
+async function singleFlight<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
   const existing = inFlight.get(key);
-  if (existing) return existing;
+  if (existing) return existing as Promise<T>;
   const promise = fetcher().finally(() => inFlight.delete(key));
   inFlight.set(key, promise);
   return promise;
 }
 
-export async function handleCoastal() {
+export async function handleCoastal(): Promise<Response> {
   const cacheKey=new Request('https://jakarta.nonarkara.org/api/cache/coastal-v1');
   const now=Date.now();let cache:Cache|undefined;
   try{cache=(caches as unknown as {default:Cache}).default;}catch{/* cache is optional */}

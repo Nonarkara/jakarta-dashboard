@@ -110,7 +110,11 @@ async function floods(){
   }):[];
   return json({available:!!valid,reportCount:valid?reports.length:null,windowSeconds:3600,state:!valid?'unavailable':reports.length?'reports-returned':'no-reports-returned',source:'PetaBencana',sourceUrl,tier:'crowdsourced-report',fetchedAt:p.fetchedAt,license:'CC BY-NC 4.0; commercial agreement required',note:'No reports returned does not establish that streets are dry.'},valid?200:503);
 }
-export async function handleJakarta(request){
+/**
+ * @param {Request} request
+ * @returns {Promise<Response>}
+ */
+export async function handleJakarta(request) {
   const url=new URL(request.url),lang=url.searchParams.get('lang')==='en'?'en':'id';
   switch(url.pathname){
   case '/api/jakarta/weather':return weather();
