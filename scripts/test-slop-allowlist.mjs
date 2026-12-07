@@ -104,4 +104,24 @@ assert.equal(otherVoid.kept.length, 1,
 assert.equal(suppress([voidFinding], '/research', []).kept.length, 1,
   'an empty allowlist suppresses nothing');
 
-console.log(`PASS slop allowlist: ${allowlist.entries.length} suppressions and ${allowlist.notSuppressible.length} preservation constraints still match STYLE.md and the tree, none expired; S0 is never suppressed, a suppression is listed, and route/evidence narrowing both bite`);
+// ── the width narrowing, on the real MP-01 row ───────────────────────────────
+//
+// The dashboard's map is 58% at 1440 and 90% at 390. Only the first is a
+// decision, so the row carries a viewport — and a row that ignored it would
+// swallow a phone regression along with the laptop composition.
+const mapRow = allowlist.entries.find((e) => e.pattern === 'MP-01');
+assert.ok(mapRow, 'the dashboard map-share row exists');
+const mapFinding = {
+  pattern: 'MP-01', severity: 'S1', selector: '#city-map #atlas-map',
+  evidence: { visibleSharePct: 58, frameSharePct: 62 },
+};
+assert.equal(suppress([mapFinding], '/', allowlist.entries, 1440).kept.length, 0,
+  'the 1440 map share is suppressed');
+assert.equal(suppress([mapFinding], '/', allowlist.entries, 390).kept.length, 1,
+  'the same finding at 390 must still report');
+assert.equal(suppress([mapFinding], '/', allowlist.entries, 1024).kept.length, 1,
+  'the same finding at 1024 must still report');
+assert.equal(suppress([mapFinding], '/atlas', allowlist.entries, 1440).kept.length, 1,
+  'the row is scoped to the dashboard, not to every route');
+
+console.log(`PASS slop allowlist: ${allowlist.entries.length} suppressions and ${allowlist.notSuppressible.length} preservation constraints still match STYLE.md and the tree, none expired; S0 is never suppressed, a suppression is listed, and route/viewport/evidence narrowing all bite`);

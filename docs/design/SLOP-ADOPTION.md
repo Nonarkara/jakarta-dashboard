@@ -182,8 +182,9 @@ behind it and the dashboard's map read as dead space. IFRAME joins the replaced
 elements. Second, the measurement is now real, and it found something: **on `/`
 at 1440 the map is 58% of the first screen** (the frame is 62%; the atlas's own
 chrome inside it costs 4 points), under the guide's 60% rule. At 320–1024 it
-passes at 78–91%. That is an S1 budget miss, not a defect, and whether the map
-panel grows at laptop width is a design decision for the owner.
+passes at 78–91%. That is an S1 budget miss, not a defect, and the owner ruled on
+7 December 2026 to **keep 58% and record it** — see §8, where the row is scoped
+to the width so the phone measurements keep reporting.
 
 ### RL — release continuity
 
@@ -334,22 +335,36 @@ implementable on a data product.
 
 ## 8. The allowlist is checked against STYLE.md, not generated from it
 
-`STYLE.md` already carries an **Allow** section naming six deliberate choices.
-Those are the guide's §13.3 escape hatch in prose, but they are not six
+`STYLE.md` already carries an **Allow** section naming eight deliberate choices.
+Those are the guide's §13.3 escape hatch in prose, but they are not eight
 suppressions:
 
-- **Three suppress a finding** and become rows in `slop-allowlist.json`: the
+- **Five suppress a finding** and become rows in `slop-allowlist.json`: the
   OSM light-rail `#a855f7` (ST-01 — it is in the guide's default-palette list),
   `.atlas-eyebrow`'s 11px uppercase with 0.18em tracking (NG-01, NG-04), and
-  the ten-size type scale (SP-18 — the guide's budget is ≤8).
+  the ten-size type scale (SP-18 — the guide's budget is ≤8). The other two are
+  geometry budgets the owner decided rather than repaired: the `/research`
+  figure-grid void (MSH-03, narrowed by evidence to the band carrying
+  `div#figures`), and the dashboard's 58% map share at 1440 (MP-01, narrowed by
+  viewport — see below).
 - **Three forbid an action rather than excuse a finding**, so they have no row
   and stay prose: the lossless WorldCover raster must not be compressed, and
   `#fffdf5` / `#c9644a` are declarations that a colour was chosen — neither hex
   appears in the guide's default-palette list, so nothing fires on them.
 
+**A row may narrow itself by route, viewport, selector and evidence**, and the
+width is the one that made the MP-01 row honest. "MP-01 on `/`" would have
+suppressed the phone measurements along with the laptop composition, and those
+are not a decision: the map is 78% at 320, 90% at 390, 91% at 768 and 88% at
+1024, all passing. `suppress()` therefore takes the viewport, the row carries
+`viewport: 1440`, and the falsifier asserts all three refusals — the same
+finding at 390 and at 1024 still reports, and so does the same finding on
+`/atlas`. A refactor that renames the map does not silently widen the row; the
+finding simply re-opens.
+
 Parsing the owner's prose into rows would have hidden that distinction, so the
 file is hand-authored and `scripts/test-slop-allowlist.mjs` keeps it honest: it
 asserts every `styleQuote` still appears verbatim in `STYLE.md`, every selector
-still exists in the tree, and no row has expired — with three falsifiers, so
+still exists in the tree, and no row has expired — with falsifiers for each, so
 the checks are known to bite. S0 is never suppressible; S1 only with a valid
 waiver; an expired row re-opens its finding.

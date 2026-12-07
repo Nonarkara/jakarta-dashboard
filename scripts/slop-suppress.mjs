@@ -13,11 +13,13 @@
  *     a lie.
  *   - A suppression is listed, never silent. Every finding it swallows comes
  *     back in `suppressed` with the line that excused it.
- *   - A row may narrow itself by route, by selector, and by EVIDENCE. The last
- *     one exists because "MSH-03 on /research" would hide every future hole on
- *     that page, while "MSH-03 on /research under the figure grid" hides one.
+ *   - A row may narrow itself by route, by VIEWPORT, by selector, and by
+ *     EVIDENCE. The last two exist because a coarse row hides more than it
+ *     excuses: "MSH-03 on /research" would swallow every future hole on that
+ *     page, and "MP-01 on /" would swallow a phone regression — the dashboard's
+ *     map is 58% at 1440 and 90% at 390, and only the first is a decision.
  */
-export function suppress(findings, route, entries) {
+export function suppress(findings, route, entries, viewport) {
   const kept = [];
   const suppressed = [];
   for (const f of findings) {
@@ -25,6 +27,7 @@ export function suppress(findings, route, entries) {
       if (f.severity === 'S0') return false;
       if (!(e.pattern || '').split(',').map((s) => s.trim()).includes(f.pattern)) return false;
       if (e.route && e.route !== route) return false;
+      if (e.viewport !== undefined && Number(e.viewport) !== Number(viewport)) return false;
       if (e.selectorIncludes && !String(f.selector).includes(e.selectorIncludes)) return false;
       if (e.evidenceIncludes && !JSON.stringify(f.evidence || {}).includes(e.evidenceIncludes)) return false;
       return true;

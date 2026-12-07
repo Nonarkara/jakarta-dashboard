@@ -725,7 +725,7 @@ const MEASURE = (opts) => {
  * browser; this only supplies the file.
  */
 const ALLOWLIST = readEntries(() => readFileSync(path.join(ROOT, 'slop-allowlist.json'), 'utf8'));
-const suppressFor = (findings, route) => suppress(findings, route, ALLOWLIST);
+const suppressFor = (findings, route, viewport) => suppress(findings, route, ALLOWLIST, viewport);
 
 async function settle(page, quick) {
   await page.waitForFunction(
@@ -831,7 +831,7 @@ try {
         mapSelector: MAP_ROUTES[route] || null,
         iframeMap,
       });
-      const { kept, suppressed } = suppressFor(result.findings, route);
+      const { kept, suppressed } = suppressFor(result.findings, route, w);
       for (const f of kept) findings.push({ ...f, route, viewport: w });
       for (const f of suppressed) suppressedAll.push({ ...f, route, viewport: w });
       for (const a of result.advisory) advisory.push({ ...a, route, viewport: w });

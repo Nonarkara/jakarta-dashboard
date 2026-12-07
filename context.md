@@ -554,8 +554,9 @@ did not treat an IFRAME as a replaced element, so every point over the map fell
 through to the page behind it and the map panel read as dead space. With both
 fixed the measurement is real, and it found something: **on `/` at 1440 the map
 is 58% of the first screen** — the frame is 62% and the atlas's own chrome inside
-it costs four points. It passes at 320–1024 (78–91%). That is a budget miss and a
-design decision, not a defect, and it is left for the owner.
+it costs four points. It passes at 320–1024 (78–91%). That was a budget miss and a
+design decision, not a defect, and the owner ruled on it on 7 December 2026:
+**keep 58%, and record it.**
 
 **`npm run dev` did not work at all.** `wrangler dev` aborted with
 `Incorrect type for map entry 'ATLAS_VERSION': the provided value is not of type
@@ -615,3 +616,19 @@ honestly has. The `/research` void is allowlisted by EVIDENCE — the band that
 carries `div#figures` — not by route, so a hole on that page that is not the
 figure grid still reports; `scripts/slop-suppress.mjs` exists so that rule can be
 falsified without a browser.
+
+**The 58% map share is now a declared budget, not an open finding.** The owner's
+ruling was to keep it, so it is recorded the way every other deliberate choice in
+this repo is recorded: a line in `STYLE.md` that says what the composition is and
+why, and an allowlist row that quotes that line verbatim. What makes this one
+different from the rows beside it is the width. A row saying "MP-01 on `/`" would
+have swallowed the phone measurements too, and those are not a decision — the map
+is 78% at 320, 90% at 390, 91% at 768 and 88% at 1024, all passing. So
+`suppress()` takes a viewport and the row carries `viewport: 1440`, and the
+falsifier proves the narrowing bites in both directions: the 1440 finding is
+suppressed, the same finding at 390 and 1024 still reports, and so does the same
+finding on `/atlas`. The measurement itself is unchanged — the finding is still
+raised, still sampled across both documents, and still listed in the packet with
+the line that excused it. What changed is that the number now has an owner and an
+expiry (`2027-06-01`), instead of being re-raised on every run and re-argued.
+Findings 31 → 30, S0 still 0, unverified still 0.
