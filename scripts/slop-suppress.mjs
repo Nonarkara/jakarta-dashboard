@@ -1,0 +1,45 @@
+/**
+ * STYLE.md's escape hatch, made real — and now testable.
+ *
+ * The allowlist was verified but never read for the first week of its life,
+ * which made it decorative: a named choice that the checker still reported.
+ * This module is the whole of the reading, so the tests can drive it without
+ * launching a browser.
+ *
+ * Three rules, and they are not negotiable:
+ *
+ *   - S0 is never suppressible. Geometry that is actually broken is not a
+ *     matter of taste, and a suppression that could hide it would make the gate
+ *     a lie.
+ *   - A suppression is listed, never silent. Every finding it swallows comes
+ *     back in `suppressed` with the line that excused it.
+ *   - A row may narrow itself by route, by selector, and by EVIDENCE. The last
+ *     one exists because "MSH-03 on /research" would hide every future hole on
+ *     that page, while "MSH-03 on /research under the figure grid" hides one.
+ */
+export function suppress(findings, route, entries) {
+  const kept = [];
+  const suppressed = [];
+  for (const f of findings) {
+    const hit = (entries || []).find((e) => {
+      if (f.severity === 'S0') return false;
+      if (!(e.pattern || '').split(',').map((s) => s.trim()).includes(f.pattern)) return false;
+      if (e.route && e.route !== route) return false;
+      if (e.selectorIncludes && !String(f.selector).includes(e.selectorIncludes)) return false;
+      if (e.evidenceIncludes && !JSON.stringify(f.evidence || {}).includes(e.evidenceIncludes)) return false;
+      return true;
+    });
+    if (hit) suppressed.push({ ...f, suppressedBy: hit.styleQuote || hit.reason });
+    else kept.push(f);
+  }
+  return { kept, suppressed };
+}
+
+/** The allowlist file's entries, or none when it cannot be read. */
+export function readEntries(readFile) {
+  try {
+    return JSON.parse(readFile()).entries || [];
+  } catch {
+    return [];
+  }
+}

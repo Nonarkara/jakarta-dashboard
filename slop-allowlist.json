@@ -26,6 +26,16 @@
       "styleQuote": "rule type-scale in style.css: map scales, attribution, evidence and controls have distinct established reading tasks; preserve their readable sizes during surgical changes. The rendered compactness and contrast gates remain required.",
       "styleAnchor": "STYLE.md#allow",
       "expires": "2027-06-01"
+    },
+    {
+      "pattern": "MSH-03",
+      "route": "/research",
+      "evidenceIncludes": "div#figures",
+      "selector": "public/research.html:162 id=\"figures\"",
+      "reason": "The band the void check measures on the research page is the composed index — headline, lede, the headline number, four figures and the contents list — set to a 55ch reading measure in two columns. Its rows carry the figure grid at 58% of the width, which is under the 60% row test without being a hole. Narrowed by evidence, not by route: a void on /research that is NOT the figure grid still reports.",
+      "styleQuote": "rule research-figures in research.html: the research page's first screen is a composed index — headline, lede, the headline number, four figures and the contents list — set to a reading measure in two columns, so its rows carry the figure grid rather than filling the width. A band that carries `div#figures` is a named job, not a hole; the reserved live-field frame is separately asserted to stay reserved when the model does not answer.",
+      "styleAnchor": "STYLE.md#allow",
+      "expires": "2027-06-01"
     }
   ],
   "notSuppressible": [

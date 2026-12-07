@@ -4,6 +4,7 @@
 // the checks are shown to fail on a planted drift.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { suppress } from './slop-suppress.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, ROOT), 'utf8');
@@ -67,4 +68,40 @@ const expired = { ...allowlist.entries[0], expires: '2020-01-01' };
 assert.equal(expired.expires > today, false,
   'an expired row must not satisfy the expiry check');
 
-console.log(`PASS slop allowlist: ${allowlist.entries.length} suppressions and ${allowlist.notSuppressible.length} preservation constraints still match STYLE.md and the tree, none expired, 3 falsifiers bite`);
+// ── the reading itself, driven without a browser ─────────────────────────────
+//
+// The allowlist was decorative for a week because nothing proved the checker
+// ever consulted it. These drive the real function with the real rows.
+const researchRow = allowlist.entries.find((e) => e.pattern === 'MSH-03');
+assert.ok(researchRow, 'the research void row exists');
+
+const voidFinding = {
+  pattern: 'MSH-03', severity: 'S1', selector: 'first-screen',
+  evidence: { voidPct: 41, occupiedBy: ['div#figures', 'p#fig-buildings'] },
+};
+
+const real = suppress([voidFinding], '/research', allowlist.entries);
+assert.equal(real.kept.length, 0, 'the figure-grid void on /research is suppressed');
+assert.equal(real.suppressed.length, 1, 'a suppression is LISTED, never silent');
+assert.equal(real.suppressed[0].suppressedBy, researchRow.styleQuote,
+  'the listing names the STYLE.md line that excused it');
+
+// An S0 is never suppressible, whatever the row says.
+const s0 = suppress([{ ...voidFinding, severity: 'S0' }], '/research', allowlist.entries);
+assert.equal(s0.kept.length, 1, 'S0 must never be suppressed');
+
+// The row is narrowed by route…
+assert.equal(suppress([voidFinding], '/atlas', allowlist.entries).kept.length, 1,
+  'a row scoped to one route must not suppress another route');
+
+// …and by evidence. This is the one that matters: without it the row would be
+// a blanket suppression of every future hole on the page.
+const otherVoid = suppress([{ ...voidFinding, evidence: { voidPct: 60, occupiedBy: ['section#h-live'] } }], '/research', allowlist.entries);
+assert.equal(otherVoid.kept.length, 1,
+  'a void on /research that is NOT the figure grid must still report');
+
+// A row that names a pattern nothing raised suppresses nothing.
+assert.equal(suppress([voidFinding], '/research', []).kept.length, 1,
+  'an empty allowlist suppresses nothing');
+
+console.log(`PASS slop allowlist: ${allowlist.entries.length} suppressions and ${allowlist.notSuppressible.length} preservation constraints still match STYLE.md and the tree, none expired; S0 is never suppressed, a suppression is listed, and route/evidence narrowing both bite`);

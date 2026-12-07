@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const TMP = path.join(ROOT, 'out', 'slop-fixtures');
-const PACKET = path.join(ROOT, 'out', 'slop', 'findings.json');
+const PACKET = path.join(ROOT, 'out', 'slop-fixture', 'findings.json');
 
 /**
  * Distinct, substantial prose, so SP-03's 180-word floor is real.
@@ -98,15 +98,49 @@ const DEFECTS = {
   boxedLogo: { pattern: 'LG-01', severity: 'S1', viewport: 390 },
 };
 
-function runFixture(name, defects) {
+// ── IF-01: the map inside a frame ───────────────────────────────────────────
+//
+// The dashboard's map is iframe#city-map, and MP-01 on `/` was UNVERIFIED for
+// as long as the checker could not enter the frame. A check that cannot reach
+// the surface it is about must be proved on a surface it CAN reach, or the
+// branch is a comment. So: a parent that is nothing but a frame, and a child
+// whose map either fills it or does not.
+//
+// The docked panel is opaque, so it decides its own points and the map share
+// falls below 60. The clean child has no panel and the map fills the frame.
+const IFRAME_PARENT = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iframe fixture</title>
+<style>
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+html,body{margin:0;padding:0;height:100%}
+iframe{display:block;width:100%;height:100%;border:0}
+</style></head>
+<body><iframe id="city-map" title="map" src="/child.html"></iframe></body></html>`;
+
+const iframeChild = (docked) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>child</title>
+<style>
+html,body{margin:0;padding:0;height:100%}
+#atlas-map{position:absolute;left:0;top:0;bottom:0;width:${docked ? '25%' : '100%'};background:#134}
+.dock{position:absolute;right:0;top:0;bottom:0;width:75%;background:#eee}
+</style></head>
+<body><div id="atlas-map"></div>${docked ? '<div class="dock"></div>' : ''}</body></html>`;
+
+function runFixture(name, defects, extra = {}) {
   const dir = path.join(TMP, name);
   mkdirSync(dir, { recursive: true });
   // serve-route-site.mjs maps / to /index.html, the way the Worker does, and
-  // refuses to serve a directory without one.
-  writeFileSync(path.join(dir, 'index.html'), page(defects));
+  // refuses to serve a directory without one. Anything else it serves by name.
+  writeFileSync(path.join(dir, 'index.html'), extra.parent || page(defects));
+  for (const [file, content] of Object.entries(extra.files || {})) {
+    writeFileSync(path.join(dir, file), content);
+  }
   const result = spawnSync(process.execPath, [
     path.join(ROOT, 'scripts', 'slop-check.mjs'),
     '--fixture', `--fixture-dir=${dir}`, '--quick',
+    ...(extra.args || []),
   ], { cwd: ROOT, encoding: 'utf8' });
   if (result.error) throw result.error;
   const packet = JSON.parse(readFileSync(PACKET, 'utf8'));
@@ -149,3 +183,42 @@ for (const [defect, expected] of Object.entries(DEFECTS)) {
 
 rmSync(TMP, { recursive: true, force: true });
 console.log(`PASS slop-check fixture: a clean page raises nothing, and each of ${Object.keys(DEFECTS).length} defects raises its own pattern and no other`);
+
+// 3. IF-01. A frame whose map fills it raises nothing; a frame whose map is
+//    mostly covered by an opaque docked panel raises MP-01 — and the finding
+//    has to name the CHILD's map, because a number about the frame's rect is
+//    not a number about the map.
+const frameArgs = ['--iframe-map=#city-map:#atlas-map'];
+const cleanFrame = runFixture('iframe-clean', new Set(), {
+  parent: IFRAME_PARENT,
+  files: { 'child.html': iframeChild(false) },
+  args: frameArgs,
+});
+assert.deepEqual(cleanFrame.packet.findings, [],
+  `a frame whose map fills it must raise nothing, raised: ${cleanFrame.packet.findings.map((f) => f.pattern).join(', ')}`);
+assert.deepEqual(cleanFrame.packet.unverified, [],
+  `the frame was reachable, so nothing on this route may be UNVERIFIED: ${JSON.stringify(cleanFrame.packet.unverified)}`);
+
+const dockedFrame = runFixture('iframe-docked', new Set(), {
+  parent: IFRAME_PARENT,
+  files: { 'child.html': iframeChild(true) },
+  args: frameArgs,
+});
+const mp = dockedFrame.packet.findings.filter((f) => f.pattern === 'MP-01');
+assert.ok(mp.length > 0,
+  `a frame whose map is 25% of it must raise MP-01, got ${dockedFrame.packet.findings.map((f) => f.pattern).join(', ') || 'nothing'}`);
+assert.ok(mp.every((f) => f.severity === 'S1'), 'map share is a budget, not an automatic failure');
+assert.ok(mp.every((f) => f.selector.includes('#atlas-map')),
+  `the finding must name the map inside the frame, got ${mp.map((f) => f.selector).join(', ')}`);
+// The number has to be the MAP's share, not the frame's. The frame is 100% of
+// this parent; the map is about a quarter of it. A checker that measured the
+// frame's rect would report 100 and pass.
+assert.ok(mp.every((f) => f.evidence.visibleSharePct < 60 && f.evidence.frameSharePct > 90),
+  `visibleSharePct must be the map's share and frameSharePct the frame's: ${JSON.stringify(mp.map((f) => f.evidence))}`);
+assert.equal(dockedFrame.exitCode, 0, 'MP-01 is S1, so the run still exits zero');
+const others = Object.values(DEFECTS).map((e) => e.pattern);
+assert.deepEqual(dockedFrame.packet.findings.filter((f) => others.includes(f.pattern)), [],
+  `the docked frame raised another defect's pattern: ${dockedFrame.packet.findings.filter((f) => others.includes(f.pattern)).map((f) => f.pattern).join(', ')}`);
+
+rmSync(TMP, { recursive: true, force: true });
+console.log('PASS slop-check iframe: a full-frame map raises nothing, a docked one raises MP-01 about the child map and not about the frame');

@@ -10,9 +10,11 @@
 //      <details> drawer reports display:grid and a rect. This uses
 //      checkVisibility().
 //   4. `elementsFromPoint` is opaque to iframes, and this product's dashboard
-//      embeds its map in `iframe#city-map`. A hit-test that cannot enter the
-//      frame measures the wrong surface, so map share on that route is reported
-//      UNVERIFIED rather than guessed.
+//      embeds its map in `iframe#city-map`. So the map-share sampling walks
+//      INTO the frame: the parent decides whether a point shows the frame and
+//      the child decides what the frame shows there (IF-01). A frame that
+//      cannot be entered is reported UNVERIFIED with the reason, never guessed
+//      and never passed (IF-02).
 //
 // It also deliberately does NOT measure what already has a gate: chrome cost
 // belongs to chrome-census.mjs, and HTTP 4xx belongs to the smokes. A second
@@ -23,14 +25,14 @@
 // everything else is a declared budget and a prompt to investigate. This exits
 // non-zero on S0 only. gate-local.sh is the one definition of green; this is
 // one of its steps, never a parallel gate.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { suppress, readEntries } from './slop-suppress.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BUILD = path.join(ROOT, 'out', 'route-site');
-const OUT = path.join(ROOT, 'out', 'slop');
 
 const argv = process.argv.slice(2);
 const ONLY = argv.find((a) => a.startsWith('--route='))?.slice('--route='.length);
@@ -38,6 +40,19 @@ const SHOTS = argv.includes('--shots');
 const FIXTURE = argv.includes('--fixture');
 const FIXTURE_DIR = argv.find((a) => a.startsWith('--fixture-dir='))?.slice('--fixture-dir='.length);
 const QUICK = argv.includes('--quick');
+// The fixture falsifier has to be able to exercise the iframe branch, so the
+// frame pair can be named on the command line. A fixture never gets the
+// product's own frame config: the product's routes are measured, not the
+// fixture's.
+const IFRAME_ARG = argv.find((a) => a.startsWith('--iframe-map='))?.slice('--iframe-map='.length);
+const FIXTURE_IFRAME = IFRAME_ARG
+  ? { iframe: IFRAME_ARG.split(':')[0], childMap: IFRAME_ARG.split(':')[1] }
+  : null;
+
+// A fixture run must not overwrite the real evidence packet: the falsifier runs
+// after the real check in the gate, and it used to leave the packet describing a
+// 60vh-void fixture instead of the product.
+const OUT = FIXTURE ? path.join(ROOT, 'out', 'slop-fixture') : path.join(ROOT, 'out', 'slop');
 
 // The routes that SHIP. /atlas-open is deliberately absent: build-route-site.mjs
 // builds it as a measurement variant for the chrome census, injecting a drawer
@@ -47,8 +62,14 @@ const QUICK = argv.includes('--quick');
 const ROUTES = ['/', '/atlas', '/research'];
 
 // A route whose map lives in the same document can be sampled for visible map
-// share. A route whose map is an iframe cannot — see IF-01/IF-02.
+// share. A route whose map is an iframe cannot be sampled by the parent alone —
+// see IF-01.
 const MAP_ROUTES = { '/atlas': '#atlas-map' };
+
+// A route whose map is a SAME-ORIGIN child frame. The frame is walked into, not
+// reported as unverifiable: the dashboard embeds /atlas in iframe#city-map, and
+// a reader of the dashboard sees the map, so the instrument has to see it too.
+const IFRAME_MAPS = { '/': { iframe: '#city-map', childMap: '#atlas-map' } };
 
 const VIEWPORTS = QUICK ? [[390, 844], [1440, 900]] : [[320, 568], [390, 844], [768, 1024], [1024, 768], [1440, 900]];
 
@@ -97,8 +118,12 @@ const MEASURE = (opts) => {
     }
   };
 
+  // getComputedStyle belongs to the element's OWN window. A parent measuring a
+  // child frame has to ask the child's window, or it reads the parent's cascade
+  // for an element the parent's cascade does not contain.
   const bgAlpha = (el) => {
-    const bg = getComputedStyle(el).backgroundColor;
+    const win = (el.ownerDocument && el.ownerDocument.defaultView) || window;
+    const bg = win.getComputedStyle(el).backgroundColor;
     const m = bg.match(/rgba?\(([^)]+)\)/);
     if (!m) return bg === 'transparent' ? 0 : 1;
     const parts = m[1].split(',');
@@ -113,33 +138,49 @@ const MEASURE = (opts) => {
   //
   // Text has to be judged where it is painted: precompute every text node's
   // rects once, then ask whether a rect actually covers the point.
-  const textRects = [];
-  {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      if (!node.textContent.trim()) continue;
-      const owner = node.parentElement;
-      if (!owner || !painted(owner)) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      for (const q of range.getClientRects()) {
-        if (q.width > 0 && q.height > 0) textRects.push({ left: q.left, right: q.right, top: q.top, bottom: q.bottom, owner });
+  //
+  // This is a FACTORY, not a function, because the dashboard's map lives in a
+  // child frame: the parent decides whether a point shows the frame, and the
+  // CHILD decides what the frame shows at that point. One decider bound to the
+  // parent window can answer the first question and never the second.
+  const makeDecider = (d) => {
+    const root = d.documentElement;
+    const rects = [];
+    if (d.body) {
+      const walker = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (!node.textContent.trim()) continue;
+        const owner = node.parentElement;
+        if (!owner || !painted(owner)) continue;
+        const range = d.createRange();
+        range.selectNodeContents(node);
+        for (const q of range.getClientRects()) {
+          if (q.width > 0 && q.height > 0) rects.push({ left: q.left, right: q.right, top: q.top, bottom: q.bottom, owner });
+        }
       }
     }
-  }
 
-  // The element that decides what a point shows. body and html are the page
-  // surface, not a decider: a page background is not occupancy.
-  const decidedAt = (x, y) => {
-    for (const el of document.elementsFromPoint(x, y)) {
-      if (el === document.body || el === doc) break;
-      if (!painted(el)) continue;
-      if (/^(IMG|CANVAS|VIDEO|SVG)$/.test(el.tagName)) return el;
-      if (bgAlpha(el) >= 0.5) return el;
-    }
-    return textRects.find((q) => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom)?.owner || null;
+    // The element that decides what a point shows. body and html are the page
+    // surface, not a decider: a page background is not occupancy.
+    //
+    // IFRAME belongs with IMG/CANVAS/VIDEO/SVG. It is a replaced element whose
+    // content is painted, so a point over it is OCCUPIED. Before this it was
+    // not: a frame is transparent to a background-colour test, so the checker
+    // fell through to the page behind it and read the dashboard's map panel as
+    // dead space. What the frame shows at that point is the child's question.
+    return (x, y) => {
+      for (const el of d.elementsFromPoint(x, y)) {
+        if (el === d.body || el === root) break;
+        if (!painted(el)) continue;
+        if (/^(IMG|CANVAS|VIDEO|SVG|IFRAME)$/.test(el.tagName)) return el;
+        if (bgAlpha(el) >= 0.5) return el;
+      }
+      return rects.find((q) => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom)?.owner || null;
+    };
   };
+
+  const decidedAt = makeDecider(document);
 
   const clipAncestor = (el) => {
     let p = el.parentElement;
@@ -196,14 +237,28 @@ const MEASURE = (opts) => {
   for (const el of document.querySelectorAll('p,h1,h2,h3,li,td,button,a,span,label,strong')) {
     if (el.children.length || !(el.textContent || '').trim()) continue;
     if (!painted(el)) continue;
+    const cs = getComputedStyle(el);
+    const b = el.getBoundingClientRect();
+    // A visually-hidden carrier is not a layout box. The pattern is a 1x1 box
+    // with overflow:hidden and clip-path:inset(50%) (jakarta-design.css:126), and
+    // its text rects necessarily extend far outside it — that is the point. The
+    // first run reported the masthead's hidden <h1> and the source-status live
+    // region as text spilling 124px right.
+    if (b.width <= 2 || b.height <= 2) continue;
+    if (cs.clipPath !== 'none' || (cs.clip && cs.clip !== 'auto')) continue;
+    // Text inside a box that scrolls ITSELF is not spilling: every character is
+    // reachable and the page does not bleed. `p.formula` is white-space:pre with
+    // overflow-x:auto (research.html:56) — a formula block that scrolls instead
+    // of wrapping, which is the right choice for a formula, and the first run
+    // reported it as text spilling 15px right at 320px. A box that does not
+    // scroll is still held to the rule.
+    if (/(auto|scroll)/.test(cs.overflowX + cs.overflowY)) continue;
     const range = document.createRange();
     range.selectNodeContents(el);
     const rects = [...range.getClientRects()].filter((q) => q.width > 0 && q.height > 0);
     if (!rects.length) continue;
     let L = 1e9, R = -1e9, T = 1e9, B = -1e9;
     for (const q of rects) { L = Math.min(L, q.left); R = Math.max(R, q.right); T = Math.min(T, q.top); B = Math.max(B, q.bottom); }
-    const b = el.getBoundingClientRect();
-    const cs = getComputedStyle(el);
     const spillRight = Math.round(R - (b.right - parseFloat(cs.paddingRight)));
     const spillBottom = Math.round(B - (b.bottom - parseFloat(cs.paddingBottom)));
     if (spillRight > 2 || spillBottom > 2) {
@@ -313,32 +368,65 @@ const MEASURE = (opts) => {
   // enough: text lines are ~24px with leading between them, so a single centre
   // sample lands in the gap often enough to invent a void on a page full of
   // text. (A clean fixture measured 34% void at 1440px on one sample per cell.)
-  const cellOccupied = (ix, iy, cols, rows) => {
-    const x = (ix + 0.5) * vw / cols;
-    for (const f of [0.25, 0.5, 0.75]) {
-      if (decidedAt(x, (iy + f) * vh / rows)) return true;
-    }
-    return false;
-  };
+  // The sampling is inlined in the block below because it needs the owner of
+  // each occupied cell, not just the fact of it.
 
   // ── MSH-03 void occupancy ────────────────────────────────────────────────
   {
     const rows = [];
+    const rowOwners = [];
     for (let iy = 0; iy < 32; iy++) {
       let occupied = 0;
+      const owners = new Set();
       for (let ix = 0; ix < 48; ix++) {
-        if (cellOccupied(ix, iy, 48, 32)) occupied++;
+        const x = (ix + 0.5) * vw / 48;
+        for (const f of [0.25, 0.5, 0.75]) {
+          const d = decidedAt(x, (iy + f) * vh / 32);
+          if (d) { occupied++; owners.add(d); break; }
+        }
       }
       rows.push(occupied >= 48 * 0.6);
+      rowOwners.push(owners);
     }
     let run = 0;
     let max = 0;
-    for (const o of rows) { run = o ? 0 : run + 1; max = Math.max(max, run); }
+    let bandEnd = 0;
+    rows.forEach((o, i) => { run = o ? 0 : run + 1; if (run > max) { max = run; bandEnd = i; } });
     const voidPct = Math.round((max / 32) * 100);
     if (voidPct > 33) {
+      // A void is only excusable by a NAMED job, so the finding has to say what
+      // owns the band. Without this a route-wide suppression is the only kind an
+      // allowlist can express, and that hides every future hole on the page as
+      // well as this one. `under` is the topmost element at the band's centre;
+      // `occupiedBy` is what actually fills the band's occupied cells, which is
+      // the more useful of the two — a band can be 40% full of a figure grid and
+      // still fail a 60% row test, and the grid is the thing to name.
+      const bandStart = bandEnd - max + 1;
+      const yMid = ((bandStart) + (bandEnd + 1)) / 2 * vh / 32;
+      let owner = null;
+      for (const el of document.elementsFromPoint(vw / 2, yMid)) {
+        if (el === document.body || el === doc) break;
+        owner = el;
+        break;
+      }
+      const inside = new Set();
+      for (let iy = bandStart; iy <= bandEnd; iy++) for (const el of rowOwners[iy]) inside.add(el);
+      // Report the LANDMARK each owner belongs to, not the leaf that carries the
+      // text: `div>b:nth-child(1)` says nothing an allowlist can name, while
+      // `div#figures` does. A leaf with no identified ancestor reports itself.
+      const landmark = (el) => {
+        let p = el;
+        while (p && p !== document.body) { if (p.id) return sel(p); p = p.parentElement; }
+        return sel(el);
+      };
       F.push({
         pattern: 'MSH-03', severity: 'S1', selector: 'first-screen',
-        evidence: { voidPct, rule: '<=33' },
+        evidence: {
+          voidPct, rule: '<=33',
+          bandTop: Math.round(bandStart * vh / 32), bandBottom: Math.round((bandEnd + 1) * vh / 32),
+          under: owner ? sel(owner) : null,
+          occupiedBy: [...new Set([...inside].map(landmark))].slice(0, 8),
+        },
         fix: 'RB-03: shrink the first unnecessary expansion; a void needs a named job',
       });
     }
@@ -370,14 +458,89 @@ const MEASURE = (opts) => {
         A.push({ pattern: 'MP-01', selector: opts.mapSelector, evidence: { visibleSharePct: pct, status: 'pass' } });
       }
     }
-  } else if (opts.mapIsIframe) {
-    // IF-02: a parent may not claim a pass for a child it cannot see. The
-    // dashboard's map is iframe#city-map; measuring the iframe's rect would
-    // report a number about the frame, not about the map.
-    U.push({
-      pattern: 'MP-01/IF-02', selector: 'iframe#city-map',
-      reason: 'the map is inside an iframe, so this document cannot sample what the reader sees',
-    });
+  } else if (opts.iframeMap) {
+    // IF-01/IF-02. The dashboard's map is iframe#city-map. A parent may not
+    // claim a pass for a child it cannot see — but it may not claim ignorance
+    // for a child it CAN see either, and this one is same-origin. So the parent
+    // decides whether a point shows the frame, and the CHILD decides what the
+    // frame shows at that point. Nothing is guessed.
+    //
+    // Stated limit: elementsFromPoint skips pointer-events:none, so an opaque
+    // overlay that also declines the pointer would read as map. Nothing in this
+    // product does that; a change that introduced it would have to be caught by
+    // the visual review, because no hit-test can see it.
+    const frameEl = document.querySelector(opts.iframeMap.iframe);
+    let child = null;
+    try { child = frameEl && frameEl.contentDocument; } catch { child = null; }
+    if (!frameEl || !child || !child.body) {
+      U.push({
+        pattern: 'MP-01/IF-02', selector: opts.iframeMap.iframe,
+        reason: frameEl
+          ? 'the frame is cross-origin, so this document cannot sample what the reader sees'
+          : 'the frame element is not in the document',
+      });
+    } else {
+      const childMap = child.querySelector(opts.iframeMap.childMap);
+      const veil = child.getElementById('atlas-map-loading');
+      const veiled = !!veil && veil.offsetParent !== null
+        && child.defaultView.getComputedStyle(veil).display !== 'none';
+      if (!childMap) {
+        U.push({
+          pattern: 'MP-01/IF-02', selector: opts.iframeMap.iframe,
+          reason: `the frame loaded but holds no ${opts.iframeMap.childMap}`,
+        });
+      } else if (veiled) {
+        U.push({
+          pattern: 'MP-01/IF-02', selector: opts.iframeMap.iframe,
+          reason: 'the map veil never lifted, so every point over the frame is the veil and not the map',
+        });
+      } else {
+        // The child's coordinate space starts at the frame's content box.
+        const fr = frameEl.getBoundingClientRect();
+        const ox = fr.left + frameEl.clientLeft;
+        const oy = fr.top + frameEl.clientTop;
+        const cvw = child.documentElement.clientWidth;
+        const cvh = child.documentElement.clientHeight;
+        const childDecide = makeDecider(child);
+        let mapPoints = 0;
+        let total = 0;
+        let inFrame = 0;
+        for (let iy = 0; iy < 32; iy++) {
+          for (let ix = 0; ix < 32; ix++) {
+            const x = (ix + 0.5) * vw / 32;
+            const y = (iy + 0.5) * vh / 32;
+            total++;
+            if (decidedAt(x, y) !== frameEl) continue;
+            inFrame++;
+            const cx = x - ox;
+            const cy = y - oy;
+            if (cx < 0 || cy < 0 || cx > cvw || cy > cvh) continue;
+            const cd = childDecide(cx, cy);
+            if (cd && (cd === childMap || childMap.contains(cd))) mapPoints++;
+          }
+        }
+        const pct = Math.round((mapPoints / total) * 100);
+        const evidence = {
+          visibleSharePct: pct,
+          frameSharePct: Math.round((inFrame / total) * 100),
+          rule: '>=60',
+          note: 'O19 sampled across both documents: the parent decides the frame, the child decides the map',
+        };
+        if (pct < 60) {
+          F.push({
+            pattern: 'MP-01', severity: 'S1',
+            selector: `${opts.iframeMap.iframe} ${opts.iframeMap.childMap}`,
+            evidence,
+            fix: 'RB-04: dock panels as instruments; slim the bars; remove any load modal',
+          });
+        } else {
+          A.push({
+            pattern: 'MP-01', selector: `${opts.iframeMap.iframe} ${opts.iframeMap.childMap}`,
+            evidence: { ...evidence, status: 'pass' },
+          });
+        }
+      }
+    }
   }
 
   // ── SP-03 duplication, script-aware ──────────────────────────────────────
@@ -556,6 +719,14 @@ const MEASURE = (opts) => {
   };
 };
 
+/**
+ * STYLE.md's escape hatch, made real. The rules live in
+ * scripts/slop-suppress.mjs so the allowlist test can drive them without a
+ * browser; this only supplies the file.
+ */
+const ALLOWLIST = readEntries(() => readFileSync(path.join(ROOT, 'slop-allowlist.json'), 'utf8'));
+const suppressFor = (findings, route) => suppress(findings, route, ALLOWLIST);
+
 async function settle(page, quick) {
   await page.waitForFunction(
     () => document.readyState !== 'loading' && !!document.querySelector('main, body'),
@@ -581,6 +752,40 @@ async function settle(page, quick) {
   }
 }
 
+/**
+ * A map inside a frame is not ready when its parent is.
+ *
+ * The atlas raises a veil over the whole frame while its tiles arrive, and a
+ * measurement taken through the veil measures the veil — a map share of zero
+ * that is a fact about the instrument's timing and not about the page. So the
+ * frame is waited for the way audit-rendered.mjs waits for the atlas page:
+ * parsed, map present, veil lifted, then a beat for the tiles to paint.
+ *
+ * A timeout is NOT fatal and NOT silent: MEASURE then reports the frame as
+ * UNVERIFIED with the reason it could not see, which is a true statement, and
+ * the rest of the route is still measured.
+ */
+async function waitForFrameMap(page, cfg) {
+  try {
+    await page.waitForFunction(
+      ({ iframe, childMap }) => {
+        const f = document.querySelector(iframe);
+        let d = null;
+        try { d = f && f.contentDocument; } catch { return false; }
+        if (!d || !d.body || d.readyState === 'loading') return false;
+        const veil = d.getElementById('atlas-map-loading');
+        if (veil && veil.offsetParent !== null && d.defaultView.getComputedStyle(veil).display !== 'none') return false;
+        return !!d.querySelector(childMap);
+      },
+      cfg,
+      { timeout: 45000, polling: 200 },
+    );
+  } catch {
+    return;
+  }
+  await page.waitForTimeout(3000);
+}
+
 function prepareBuild() {
   const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build-route-site.mjs'), BUILD], { cwd: ROOT, encoding: 'utf8' });
   if (result.status !== 0) throw new Error('route-site build failed:\n' + result.stderr);
@@ -601,6 +806,7 @@ function serve(dir) {
 const findings = [];
 const advisory = [];
 const unverified = [];
+const suppressedAll = [];
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 let server;
@@ -619,11 +825,15 @@ try {
       await page.setViewportSize({ width: w, height: h });
       await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await settle(page, QUICK);
+      const iframeMap = FIXTURE ? FIXTURE_IFRAME : (IFRAME_MAPS[route] || null);
+      if (iframeMap) await waitForFrameMap(page, iframeMap);
       const result = await page.evaluate(MEASURE, {
         mapSelector: MAP_ROUTES[route] || null,
-        mapIsIframe: !FIXTURE && route === '/',
+        iframeMap,
       });
-      for (const f of result.findings) findings.push({ ...f, route, viewport: w });
+      const { kept, suppressed } = suppressFor(result.findings, route);
+      for (const f of kept) findings.push({ ...f, route, viewport: w });
+      for (const f of suppressed) suppressedAll.push({ ...f, route, viewport: w });
       for (const a of result.advisory) advisory.push({ ...a, route, viewport: w });
       for (const u of result.unverified) unverified.push({ ...u, route, viewport: w });
       if (SHOTS) {
@@ -644,10 +854,11 @@ writeFileSync(path.join(OUT, 'findings.json'), JSON.stringify({
   routes: FIXTURE ? ['/'] : ROUTES,
   viewports: VIEWPORTS,
   policy: 'S0 is automatic; everything else is a declared budget and a prompt to investigate (docs/design/SLOP-ADOPTION.md §7)',
-  findings, advisory, unverified,
+  findings, advisory, unverified, suppressed: suppressedAll,
 }, null, 2));
 
 for (const f of findings) console.log(`${f.severity} ${f.pattern} ${f.route} @${f.viewport} ${f.selector} ${JSON.stringify(f.evidence)}`);
+for (const s of suppressedAll) console.log(`SUPPRESSED ${s.pattern} ${s.route} @${s.viewport} ${s.selector} — ${s.suppressedBy}`);
 for (const u of unverified) console.log(`UNVERIFIED ${u.pattern} ${u.route} @${u.viewport} ${u.selector} — ${u.reason}`);
-console.log(`SUMMARY S0=${s0.length} findings=${findings.length} advisory=${advisory.length} unverified=${unverified.length} out=${path.relative(ROOT, OUT)}`);
+console.log(`SUMMARY S0=${s0.length} findings=${findings.length} suppressed=${suppressedAll.length} advisory=${advisory.length} unverified=${unverified.length} out=${path.relative(ROOT, OUT)}`);
 process.exit(s0.length ? 1 : 0);

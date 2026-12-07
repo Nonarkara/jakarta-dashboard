@@ -137,7 +137,7 @@ body[data-surface="jakarta-dashboard"] .masthead {
   background: url('/brand/jktx-symbol.png') center / auto 44px no-repeat;
 }
 .city-brand-wordmark {
-  flex: none; font: 800 26px/1 var(--font-sans);
+  flex: none; font: 800 26px/1.2 var(--font-sans);
   letter-spacing: -.055em; color: var(--ink);
   white-space: nowrap;
 }
@@ -633,7 +633,21 @@ body.atlas-workbench .atlas-watch { overflow:visible; max-height:none; }
 /* Requested phone masthead: half the previous 46px, all actions retained. */
 @media(max-width:600px) {
  body[data-surface="jakarta-dashboard"] .masthead { padding:0 6px; gap:4px; }
- body[data-surface="jakarta-dashboard"] .city-brand { height:21px; min-height:21px; }
+ /* AX-02. The 21px masthead is the owner's ruling, and the ruling was about
+    the BAND, not about the link's tap area: the band is 27px at these widths
+    because the controls beside it are 24–25px, and the brand was the only
+    thing in it under the 24px floor — a 21px home link on a phone. Stretching
+    the link to its row makes the tap area the band's own height and changes
+    nothing a reader sees: the icon and the wordmark are centred by the flex
+    box either way.
+
+    An earlier attempt extended the area with an absolutely positioned ::after.
+    It measured as no change, and the reason is worth keeping: the map panel is
+    positioned and comes later in the document, so it paints OVER the masthead's
+    overflow and the pseudo-element never won a hit test. A 44px target here
+    would have to steal the top of the map, which is the primary task. 27px is
+    what the band honestly has, and it clears the 24px floor. */
+ body[data-surface="jakarta-dashboard"] .city-brand { height:auto; min-height:21px; align-self:stretch; }
  body[data-surface="jakarta-dashboard"] .city-brand-icon { width:16px; height:20px; background-size:auto 24px; }
  body[data-surface="jakarta-dashboard"] .city-brand-wordmark { font-size:18px; }
  body[data-surface="jakarta-dashboard"] .language-toggle,
@@ -1097,4 +1111,19 @@ body[data-surface="jakarta-dashboard"] #city-map { grid-row:1; }
    Hide it there; the footer already carries the build stamp. */
 @media (max-width: 345px) {
   body[data-surface="jakarta-dashboard"] .city-version { display:none; }
+}
+
+/* FM-01 — the phone floor for focusable fields.
+   iOS zooms the page when a field it focuses is under 16px, and the reader
+   lands somewhere they did not choose. The component rules set 12–14px for
+   density — map actions, the atlas header, the environment controls, the
+   dashboard's own fields — and every one of them outranks a bare element
+   selector, so this is declared as the floor it is rather than as one more
+   competing rule. It applies only where the rule bites: a phone width, which
+   is also the only width the checker measures it at.
+
+   The alternative the guide names is `maximum-scale=1`, which hides the zoom
+   by taking the reader's ability to zoom away. This does not. */
+@media (max-width: 430px) {
+  input, select, textarea { font-size: 16px !important; }
 }
