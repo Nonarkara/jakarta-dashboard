@@ -166,6 +166,59 @@ required before it can run here at all:
 It also exits 2/1/0, which would be a second definition of green. GG-01 forbids
 that. The checker becomes a step inside `gate-local.sh`, never a parallel gate.
 
+### 6.1 Three of the guide's own algorithms are vacuous
+
+Running the fixture — which the guide never did — found that three checks in
+Appendix A and §18 **cannot fail, on any page, ever**. Each is corrected in
+`scripts/slop-check.mjs` and commented at the site.
+
+| Guide rule | Why it can never fail | Correction |
+|---|---|---|
+| §18.2 occlusion: a point passes if the hit stack "contains el, a descendant, or an ancestor of el" | `elementsFromPoint` always returns `body` and `html`, and `body` contains every control, so `stack.some(n => n.contains(el))` is true at every point on every page. Appendix A's `hit()` is the same line. | Ask about the **topmost** element only, and refuse to count `body`/`html`. A transparent padded wrapper still counts as the control's hit area. |
+| AX-02 / O16 tap probe, built on the same `hit()` | A 16px button whose 21px probes land on bare page background reports a 44px hit area, because `body` satisfies the ancestor test. | Same correction: the probe must land on the control, a descendant, or a real wrapper. |
+| §18.6 void occupancy, using `opaque()`'s `(el.textContent).trim().length > 0` | `textContent` is non-empty for **any ancestor with text anywhere inside it**, so `main` decides every point and a 60vh void inside it is invisible. | Precompute every text node's client rects once; a point is occupied only if a rect covers it or a painted opaque element is on top. |
+
+A fourth is a measurement flaw rather than a vacuity: one sample per 28px row
+band lands in the leading between text lines often enough to invent a void on a
+page full of text — a clean fixture measured 34% void at 1440px. The void check
+takes three vertical samples per cell, because the question is whether a band is
+*empty*, not what sits at its midpoint.
+
+Two false-positive classes were found the same way, by measuring real routes:
+
+- **A container against its own child.** SP-03 over `section,main>div` compared
+  `div#workspace` with `section.panel.observations` — its own descendant — whose
+  `innerText` it necessarily contains, so containment is always 1.0. That was an
+  S0 on the dashboard. Nested pairs are now skipped.
+- **A page that does not ship.** `/atlas-open` is a measurement variant the
+  census builds by injecting a drawer opener into the atlas. Measuring it for
+  occlusion produced 24 S0 no reader could ever meet. The checker measures the
+  three routes that ship.
+
+### 6.2 What the first real run found
+
+Against the three shipped routes at five viewports: **S0 = 0**, 112 S1 findings,
+48 advisory lines, 5 unverified. Nothing is blocked. The significant class:
+
+**FM-01 — 37 form controls below 16px.** `select#language`, `select#atlas-theme`
+and `select#basemap` at 12px; `select#atlas-view`, `#atlas-basemap` and
+`#atlas-theme` at 13px; both opacity sliders at 13.33px; fourteen dashboard
+search and filter fields at 14px. On iOS Safari, focusing any of them zooms the
+viewport. The guide marks FM-01 HARD and the only fix is a 16px computed
+font-size — there is no hit-area trick, because the browser decides from the font
+size. **This is a visual change to every phone panel and it is the owner's call**,
+not a quiet CSS edit: `STYLE.md` deliberately holds dense control groups at a
+24px floor and forbids inflating chrome to enlarge a frame. The two laws can
+both hold — 16px type inside a 24px control — but the result should be seen
+before it ships.
+
+Also open, all S1 and all prompts rather than failures: `/research` measures a
+38–50% void on the first screen at three widths (the reserved figure frame is a
+named job, so this may deserve an allowlist row rather than a repair), and
+`p#fig-buildings` spills 3–7px below its box. `MP-01` is **unverified** on `/`,
+because the dashboard's map is `iframe#city-map` and the parent document cannot
+sample what the reader sees — IF-01/IF-02, and the next instrument's job.
+
 ## 7. Budgets are declared per route, and a breach is a prompt
 
 The guide's §7 marks several budgets HARD, while its own O2 forbids scores and
