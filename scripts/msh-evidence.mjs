@@ -122,7 +122,7 @@ async function openBrowser() {
   );
   const portFile = path.join(profile, "DevToolsActivePort");
   let port = null;
-  for (let i = 0; i < 60 && port === null; i++) {
+  for (let i = 0; i < 240 && port === null; i++) { // 120 s: a busy machine starts Chrome slowly
     await new Promise((r) => setTimeout(r, 500));
     try {
       const text = readFileSync(portFile, "utf8").split("\n");
