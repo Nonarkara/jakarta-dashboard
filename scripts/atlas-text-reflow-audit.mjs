@@ -35,6 +35,41 @@ export async function auditAtlasTextReflow(browser, base) {
   try {
     const page = await context.newPage();
     await page.goto(base + '/atlas?lang=id', { waitUntil: 'domcontentloaded', timeout: 45000 });
+    // The Around Here card is the whole point of the overlap check below, and
+    // it does not exist until an environmental layer is chosen — renderObservationHud
+    // hides the aside while no product is selected. So the check has to reach
+    // that state first.
+    //
+    // An earlier version tried to shortcut it by calling
+    // `window.renderEnvironmentEvidence`, which app.js never exposed: it is a
+    // plain declaration, so both calls did nothing, the card never appeared, and
+    // `boundingBox()` returned null while the comment claimed the calls
+    // prevented a vacuous pass. Removing them made the audit fail honestly
+    // instead of passing on nothing.
+    //
+    // The state is set through the page's OWN change handler — the same two
+    // lines selectCityLens runs — rather than by tapping a lens or opening the
+    // Data & sources drawer. Both of those are real reader paths, and both
+    // perturb the very geometry this audit measures: the lens strip scrolls the
+    // page to bring its button into view, and the drawer covers the map. A
+    // measurement taken after either would be of a state the assertions below
+    // were not written for.
+    await page.waitForFunction(
+      () => typeof environmentData !== 'undefined' && environmentData?.products?.some(p => p.available),
+      null,
+      { timeout: 45000 },
+    );
+    const layer = await page.evaluate(() => environmentData.products.find(p => p.available).id);
+    await page.evaluate((id) => {
+      const select = document.getElementById('atlas-environment-layer');
+      select.value = id;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, layer);
+    await page.waitForFunction(
+      () => { const hud = document.getElementById('atlas-observation-hud'); return hud && !hud.hidden && hud.getBoundingClientRect().width > 0; },
+      null,
+      { timeout: 30000 },
+    );
     const size = () => page.locator(controls.header).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     const normalSize = await size();
     await page.addStyleTag({ content: 'html, body { -webkit-text-size-adjust: 200% !important; text-size-adjust: 200% !important; }' });
@@ -57,12 +92,9 @@ export async function auditAtlasTextReflow(browser, base) {
           Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 2
           && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 2;
         // The card must be on screen for the overlap check to mean anything.
-        // This assert IS the vacuity guard. An earlier version tried to
-        // populate the card by calling `window.renderEnvironmentEvidence`,
-        // which the page never exposed — `renderEnvironmentEvidence` is a plain
-        // declaration in app.js — so both calls silently did nothing while the
-        // comment claimed they prevented a vacuous pass. If the card is not
-        // visible here, this fails, and that is the honest outcome.
+        // This assert IS the vacuity guard, and the card is now really there:
+        // the layer was chosen through the page's own control above. If it ever
+        // stops appearing, this fails, and that is the honest outcome.
         assert.ok(aroundHere && aroundHere.width > 0, 'the Around Here card is visible at 200% text');
         assert.ok(!intersects(panel, aroundHere), 'open evidence panel must not overlap the Around Here card');
         // Falsifier: drop the card's width cap (the pre-fix geometry) and the

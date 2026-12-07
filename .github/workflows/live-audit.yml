@@ -1,0 +1,54 @@
+# A MONITOR, NOT A GATE.
+#
+# scripts/gate-local.sh is the one definition of green and this workflow does
+# not decide whether anything may ship. It exists because two instruments can
+# only run against the DEPLOYED site, and the deployed site can break without
+# any code changing: an upstream provider alters a payload, a tile archive goes
+# missing, a browser ships a different text-size default — and nothing in the
+# release chain looks again until somebody happens to release.
+#
+#   scripts/audit-rendered.mjs   the rendered page a reader actually gets
+#   scripts/geometry-audit.mjs   5 viewports x 11 lenses: overlap, row edges,
+#                                touch targets, box fit, fixed-bar budget
+#
+# The second one had an npm script and no caller anywhere — not in the gate, not
+# in CI, not in the release — which made it a comment with a runtime cost
+# (docs/design/SLOP-ADOPTION.md, GG-04: an instrument nobody runs is not a
+# gate). It found four real defects the last time it was run by hand.
+#
+# A red run here is information, not a blocked release. Read the log: exit 1 is
+# a defect on the live site, exit 2 means a panel had no data so nothing was
+# proved, and the audit says which.
+name: live-audit
+
+on:
+  schedule:
+    # 02:17 WIB — after the Jakarta day, and off the hour so it does not queue
+    # behind every other scheduled workflow on the platform.
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Rendered audit
+        run: node scripts/audit-rendered.mjs
+        env:
+          ATLAS_URL: https://jakarta.nonarkara.org
+
+      - name: Geometry audit
+        run: node scripts/geometry-audit.mjs https://jakarta.nonarkara.org "$RUNNER_TEMP/geometry"

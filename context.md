@@ -537,3 +537,81 @@ mutant regex matched `if (existing) return existing;` on one line, which
 TypeScript reformats onto two, so the mutant changed nothing; the
 changed-nothing assertion caught it. A mutant that matches nothing proves
 nothing.
+
+## The frame, the local stack, and the check that had never run · 7 December 2026
+
+Three things were true at once and none of them was visible from the source.
+
+**The dashboard's map had never been measured.** MP-01 on `/` was reported
+UNVERIFIED at every width, because the map is `iframe#city-map` and
+`elementsFromPoint` does not enter a frame. The checker now asks the parent
+which points show the frame and the child what the frame shows at each of them.
+The fixture proves the two numbers differ: a frame covering the whole parent
+whose map covers a quarter of the child reports `frameSharePct 100`,
+`visibleSharePct 25`, and raises MP-01 — a checker measuring the frame's rect
+would report 100 and pass. Doing it also exposed a second blind spot: `decidedAt`
+did not treat an IFRAME as a replaced element, so every point over the map fell
+through to the page behind it and the map panel read as dead space. With both
+fixed the measurement is real, and it found something: **on `/` at 1440 the map
+is 58% of the first screen** — the frame is 62% and the atlas's own chrome inside
+it costs four points. It passes at 320–1024 (78–91%). That is a budget miss and a
+design decision, not a defect, and it is left for the owner.
+
+**`npm run dev` did not work at all.** `wrangler dev` aborted with
+`Incorrect type for map entry 'ATLAS_VERSION': the provided value is not of type
+'function or ExportedHandler'`. workerd treats every named export of an entry
+module as a possible entrypoint and validates it at startup; `src/index.ts`
+exported thirty values, and no contract test imported one — they all take
+`.default`. The deployed runtime tolerates it, so production was never affected
+and nothing noticed, because no gate runs `wrangler dev`. A minimal reproduction
+confirmed the rule before I touched anything. The exports are now module-private,
+with the reason in a comment at the top of the file so nobody re-adds one.
+
+That fix is what made the second thing possible. **The 146-check rendered audit
+now runs against a local stack**: `wrangler dev` plus `ARCHIVE_BASE` pointing the
+PMTiles requests at the deployed archive — an escape hatch `auditDashboardChrome`
+already had and nobody had ever passed. It passes 146/146 locally and 146/146
+live. It is deliberately not a step in `gate-local.sh`: it needs live
+third-party APIs and the production tile archive, so a provider outage would fail
+a push for a reason unrelated to the change. It is a pre-push step and a nightly
+monitor.
+
+**And the check that had never run.** `auditAtlasTextReflow` asserted that the
+open evidence panel does not overlap the Around Here card, and the card only
+exists once an environmental layer is chosen. An earlier version tried to
+populate it by calling `window.renderEnvironmentEvidence`, which app.js never
+exposed — a plain declaration — so both calls did nothing, the card never
+appeared, and the assertion passed while measuring nothing. When those dead calls
+were removed last week, the audit began failing honestly, which meant **the next
+release would have failed**. The card is now reached through the page's own
+change handler, the state a reader reaches by choosing a layer. A direct
+`selectOption` was tried first and refused: the select lives in a collapsed
+drawer, and both real reader paths — the lens strip and the drawer — perturb the
+geometry the audit measures. The falsifiers still bite, so the check is now
+measuring something real.
+
+The geometry audit had an npm script and no caller anywhere. It cannot join the
+pre-merge gate — 55 page loads of a 3D atlas, every panel waiting on a live
+upstream — so it and the rendered audit now run on a schedule against the
+deployed site. That closes a gap nothing else covered: the deployed site can
+break with no code change at all, and the release chain only looked again when
+somebody happened to release.
+
+Wrangler's three high-severity advisories were `ws` under `miniflare`, reachable
+only through `wrangler dev`; `npm audit --omit=dev` was already clean. The fix is
+`wrangler@4.171.0` — two patch releases, not the `--force` major the tool
+suggests — and `npm audit` is now zero.
+
+On the product, the slop check went from 112 findings to 36 with S0 still 0:
+FM-01's 56 sub-16px fields are gone behind a phone-width floor declared as a
+floor, SP-12's 11 text spills are gone behind two line-height values that were
+below the font's own content area, and the brand link no longer sits at 21px
+inside a 27px band. An attempt to extend its tap area with a `::after` measured
+as no change and the reason is worth keeping: the map panel is positioned and
+comes later in the document, so it paints over the masthead's overflow and the
+pseudo-element never won a hit test. A 44px target there would have to steal the
+top of the map. The link now fills its row instead, which is what the band
+honestly has. The `/research` void is allowlisted by EVIDENCE — the band that
+carries `div#figures` — not by route, so a hole on that page that is not the
+figure grid still reports; `scripts/slop-suppress.mjs` exists so that rule can be
+falsified without a browser.

@@ -60,17 +60,50 @@ badly a miss would hurt a reader.
 | **PR-01…08** print | **No print styles at all** — no `@page`, no `break-inside`, no `orphans`. | A decision, not an automatic defect: the research page is a long-form document and may want to print. |
 | **IF-01…03** (new, §5) | Two hand-written band rules in `audit-rendered.mjs`. | See §5. |
 
-**An orphaned instrument.** `scripts/geometry-audit.mjs` has an npm script
-(`npm run geometry`) and **no caller** — not `gate-local.sh`, not CI, not
-`deploy-live.sh`. It measures map-edge controls at a real 44px and box heights
-against their text. An instrument nobody runs is not a gate; it is a comment
-with a runtime cost. Either wire it or delete it.
+**An orphaned instrument — now wired.** `scripts/geometry-audit.mjs` had an npm
+script (`npm run geometry`) and **no caller** — not `gate-local.sh`, not CI, not
+`deploy-live.sh`. It measures map-edge controls at a real 44px, row edges, box
+heights against their text and the fixed-bar budget, across 5 viewports and all
+11 lenses; the last time it was run by hand it found four real defects. An
+instrument nobody runs is not a gate; it is a comment with a runtime cost.
+
+It cannot join the pre-merge gate: 55 page loads of a 3D atlas, every panel
+waiting on a live upstream, so a provider outage would fail a push for a reason
+that has nothing to do with the change. It now runs on a schedule against the
+deployed site (`.github/workflows/live-audit.yml`) beside the rendered audit,
+which closes the gap that actually needed closing — the deployed site can break
+with no code change at all, and nothing in the release chain looked again until
+somebody happened to release.
 
 **Where the strongest check runs.** `gate-local.sh` is the one definition of
 green and CI runs it, but the 146-check rendered audit, the five smokes and the
-MSH evidence exist only in `deploy-live.sh`. A pull request can therefore merge
-green while the live rendered audit would fail. That is the largest structural
-gap in the release chain.
+MSH evidence exist only in `deploy-live.sh`. A pull request could therefore merge
+green while the live rendered audit would fail. That gap is now closed from the
+other side: the rendered audit runs against a **local stack**, before the push.
+
+Getting there needed a defect fixed first. `npm run dev` did not work at all:
+
+```
+Uncaught TypeError: Incorrect type for map entry 'ATLAS_VERSION':
+the provided value is not of type 'function or ExportedHandler'.
+```
+
+workerd treats every named export of an entry module as a possible entrypoint
+and validates it at startup, so a plain value export aborts the Worker before it
+serves anything. The deployed runtime tolerates it, so production was never
+affected and nothing noticed — because no gate runs `wrangler dev`. `src/index.ts`
+exported 30 values that nobody imported (every contract test takes `.default`),
+and they are now module-private. With that fixed the audit runs against
+`wrangler dev` with `ARCHIVE_BASE` pointing the PMTiles requests at the deployed
+archive, and passes **146/146** — the same 146 it passes live.
+
+It is deliberately **not** a step in `gate-local.sh`. It needs live third-party
+APIs and the production tile archive, so putting it in the pre-merge gate would
+make every push hostage to NASA, RainViewer and BMKG, and a gate that fails for
+reasons unrelated to the change teaches people to ignore it. It is a pre-push
+step a developer can run, and a nightly monitor. The release still runs it
+against the deployed bytes, which is the only place it can check the thing it
+was written for.
 
 ## 4. What does not apply here — and must not be imported
 
@@ -129,9 +162,28 @@ name.
 
 | ID | Rule | Fail if | Detect | Sev |
 |---|---|---|---|---|
-| IF-01 | An embedded surface is measured in its own frame | Geometry inside an iframe is inferred from the parent | not yet implemented | S1 |
-| IF-02 | A parent gate may not claim a pass for a child it cannot see | A gate reports green for content it never entered | `spatial-probe.js` and `chrome-census.mjs` contain no iframe handling | S0 |
+| IF-01 | An embedded surface is measured in its own frame | Geometry inside an iframe is inferred from the parent | `slop-check.mjs` samples the parent for the frame and the child for the map; fixture `iframe-docked` | S1 |
+| IF-02 | A parent gate may not claim a pass for a child it cannot see | A gate reports green for content it never entered | the frame is walked into, or reported UNVERIFIED with the reason — never passed | S0 |
 | IF-03 | A hand-written rule for one band is not a measurement of the surface | Two named bands are checked and the surface is called measured | `audit-rendered.mjs` cropped-band rule | S2 |
+
+**IF-01 is closed.** The dashboard's map is `iframe#city-map` loading
+`/atlas`, and the parent could not sample it: `elementsFromPoint` does not enter
+a frame, so MP-01 on `/` was reported UNVERIFIED at every width. The checker now
+asks the parent which points show the frame and the **child** what the frame
+shows at each of them, and the fixture proves the two numbers are different: a
+frame covering 100% of the parent whose map covers 25% of the child reports
+`frameSharePct 100, visibleSharePct 25` and raises MP-01. A checker that measured
+the frame's rect would report 100 and pass.
+
+Two things fell out of doing it. First, `decidedAt` treated an iframe as
+transparent — it is not in the `IMG|CANVAS|VIDEO|SVG` list, and its background
+is transparent — so every point over the map panel fell through to the page
+behind it and the dashboard's map read as dead space. IFRAME joins the replaced
+elements. Second, the measurement is now real, and it found something: **on `/`
+at 1440 the map is 58% of the first screen** (the frame is 62%; the atlas's own
+chrome inside it costs 4 points), under the guide's 60% rule. At 320–1024 it
+passes at 78–91%. That is an S1 budget miss, not a defect, and whether the map
+panel grows at laptop width is a design decision for the owner.
 
 ### RL — release continuity
 
@@ -218,6 +270,48 @@ named job, so this may deserve an allowlist row rather than a repair), and
 `p#fig-buildings` spills 3–7px below its box. `MP-01` is **unverified** on `/`,
 because the dashboard's map is `iframe#city-map` and the parent document cannot
 sample what the reader sees — IF-01/IF-02, and the next instrument's job.
+
+### 6.3 What the second run found
+
+Against the same three routes and five viewports, after IF-01 and the fixes
+below: **S0 = 0**, 36 findings, 52 advisory lines, **0 unverified**. The
+instrument corrections in this run:
+
+- **An iframe is a replaced element.** `decidedAt` did not list IFRAME with
+  `IMG|CANVAS|VIDEO|SVG`, and a frame is transparent to a background-colour
+  test, so every point over the dashboard's map fell through to the page behind
+  it and the map panel measured as dead space. A fourth false-positive class,
+  found by the same method as the first three.
+- **A box that scrolls itself is not spilling.** `p.formula` is `white-space:pre`
+  with `overflow-x:auto`, so its text is reachable; SP-12 reported it as spilling
+  15px right at 320px. SP-12 now skips an element whose own overflow is
+  `auto`/`scroll`. A box that does not scroll is still held to the rule, and the
+  fixture's `spill` defect still fires.
+- **A void has to name its owner.** MSH-03 reported a bare percentage, so the
+  only allowlist row it could ever justify was route-wide — which would hide
+  every future hole on the page as well as this one. The finding now carries
+  `under` (the topmost element at the band's centre) and `occupiedBy` (the
+  landmarks that fill the band's occupied cells), and a suppression may match on
+  `evidenceIncludes`. `scripts/slop-suppress.mjs` holds the rules so they can be
+  falsified without a browser.
+
+The product fixes, all measured rather than asserted:
+
+| Finding | Fix | Result |
+|---|---|---|
+| FM-01, 56 fields under 16px | a phone-width floor in `jakarta-design.css`, declared as a floor because every component rule outranks a bare element selector | 0 findings, no new overflow |
+| SP-12, 11 text spills | two line-heights that were below the font's own content area: `.city-brand-wordmark` at `/1`, `.big` at `/1.05` | 0 findings, no visual change (both are flex-centred) |
+| AX-02, brand link 21px | the link fills its 27px row instead of sitting at 21px inside it | 0 findings |
+| MSH-03, `/research` void | allowlisted by evidence — the band that carries `div#figures` | 3 suppressed, listed with the STYLE.md line that excused them |
+
+Two attempts were measured and abandoned, and both are recorded because the
+reason is the useful part. Extending the brand's tap area with an absolutely
+positioned `::after` changed nothing: the map panel is positioned and comes later
+in the document, so it paints over the masthead's overflow and the pseudo-element
+never won a hit test — a 44px target there would have to steal the top of the
+map, which is the primary task. And a direct `selectOption` in the rendered audit
+was refused by Playwright because the select lives in a collapsed drawer; both
+real reader paths to it perturb the geometry the audit measures.
 
 ## 7. Budgets are declared per route, and a breach is a prompt
 
