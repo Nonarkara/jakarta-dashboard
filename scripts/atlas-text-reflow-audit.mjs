@@ -44,24 +44,9 @@ export async function auditAtlasTextReflow(browser, base) {
     assert.deepEqual(reflow, { width: phone.width, scrollWidth: phone.width, clipped: [], overlap: false, navigationOverlap: false }, 'enlarged atlas retains every edge action');
     for (const selector of Object.values(controls)) {
       const summary = page.locator(selector).first();
-      if (selector === controls.evidence) {
-        // Select a product first to show the "Around Here" card
-        await page.evaluate(() => {
-          const render = window.renderEnvironmentEvidence;
-          if (render) render({ id: 'radar', layer: 'radar', source: 'RainViewer', tier: 'radar-observation', date: new Date().toISOString() });
-        });
-        await page.waitForTimeout(500);
-      }
       await summary.tap({ timeout: 20000 });
       assert.ok(await summary.evaluate(el => el.parentElement.open), `${selector} opens at 200% text`);
       if (selector === controls.evidence) {
-        // The "Around Here" card (observation HUD) is only rendered once a
-        // satellite product is selected, so populate it first — otherwise the
-        // overlap check below would pass vacuously against a hidden card.
-        await page.evaluate(() => {
-          const render = window.renderEnvironmentEvidence;
-          if (render) render({ id: 'radar', layer: 'radar', source: 'RainViewer', tier: 'radar-observation', date: new Date().toISOString() });
-        });
         const trigger = await summary.boundingBox();
         const panel = await page.locator('.atlas-lens-popup').boundingBox();
         const aroundHere = await page.locator('.atlas-observation-hud').boundingBox();
@@ -71,6 +56,13 @@ export async function auditAtlasTextReflow(browser, base) {
         const intersects = (a, b) =>
           Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 2
           && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 2;
+        // The card must be on screen for the overlap check to mean anything.
+        // This assert IS the vacuity guard. An earlier version tried to
+        // populate the card by calling `window.renderEnvironmentEvidence`,
+        // which the page never exposed — `renderEnvironmentEvidence` is a plain
+        // declaration in app.js — so both calls silently did nothing while the
+        // comment claimed they prevented a vacuous pass. If the card is not
+        // visible here, this fails, and that is the honest outcome.
         assert.ok(aroundHere && aroundHere.width > 0, 'the Around Here card is visible at 200% text');
         assert.ok(!intersects(panel, aroundHere), 'open evidence panel must not overlap the Around Here card');
         // Falsifier: drop the card's width cap (the pre-fix geometry) and the

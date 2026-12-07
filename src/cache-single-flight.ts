@@ -24,9 +24,12 @@ export interface SingleFlightCache {
   clear(): void;
 }
 
-const inFlight = new Map<string, Promise<unknown>>();
-
 export function createSingleFlightCache(): SingleFlightCache {
+  // One map per cache. A module-level map made every "independent" cache share
+  // state: two caches keyed alike deduped each other's work, and one cache's
+  // clear() dropped the other's in-flight promises. The interface promises an
+  // instance; this is where the promise is kept.
+  const inFlight = new Map<string, Promise<unknown>>();
   return {
     async cached<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
       const existing = inFlight.get(key);

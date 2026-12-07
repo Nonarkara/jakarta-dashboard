@@ -471,3 +471,69 @@ the map's top + 4px; the watch floats on that map, so the panel necessarily
 covers it), and no gate checks it. The fix is a design question — which panel
 wins — and it moves the Evidence panel at every width, so it is the owner's
 call rather than a quiet CSS edit here.
+
+## The commits that described work they did not contain · 7 December 2026
+
+Eleven commits had been sitting on local `main`, unpushed, while the live site
+served build `6ca8479` — a commit that existed on no remote. `origin/main` last
+carried a build stamp for `ad655f0` from 29 November. The deployed bytes were
+reproducible from this machine alone. Pushed; the live build, its three
+predecessor builds and the MSH evidence that names it are all on `origin/main`
+now. A release whose commit is not on the remote is not a release, it is a
+local experiment that happens to be public.
+
+Reading those commits rather than trusting them was the whole job. Two of them
+describe work that is not in their diffs. `c882a6f` says "extract handlers to
+modules" and "eliminate duplicate code between index.ts and areas.ts"; it
+created `src/areas.ts`, `src/constants.ts` and `src/shared-weather.ts` — 309
+lines — and **nothing imports them**. `index.ts` still defines the four areas
+handlers at 272–357 and routes to its own copies at 1280–1283. The extraction
+was never wired, so the commit did not remove duplication, it added a second
+copy of it. `2d4bce2` says it removed a CSS top-push; no CSS file changed
+anywhere in the eleven commits. Both were removed with `git rm` — the copies
+were byte-identical to the live handlers minus their comments, so nothing was
+lost, and a real extraction of a 78 KB `index.ts` is still worth doing as its
+own reviewed step.
+
+The third claim was in a test rather than a commit message.
+`atlas-text-reflow-audit.mjs` called `window.renderEnvironmentEvidence` twice
+to populate the "Around here" card, under a comment saying this "prevents the
+overlap check below passing vacuously against a hidden card".
+`renderEnvironmentEvidence` is a plain declaration in `app.js`; it is never
+assigned to `window`. Both calls were `if (render) render(...)`, so both did
+nothing, silently, while the comment claimed a guarantee. The card's own
+assertion — `aroundHere.width > 0` — is the real vacuity guard and it was
+already there, so removing the dead calls loses no protection. Whether that
+assertion currently holds is **unverified**: the rendered audit has not been
+run since. If the card is not visible in that state, the audit will fail, and
+that is the honest outcome rather than something to paper over.
+
+One plan of mine was wrong and the code said so. I intended to consolidate the
+single-flight cache, which exists five times, into one implementation. It
+cannot be done: `coastal.ts` and `hydrology.ts` are transpiled **alone** into
+`data:` URLs by their test harnesses, where a relative import is unresolvable,
+and `haze.js` and `jakarta.js` are imported directly by Node, where
+`./cache-single-flight.js` does not exist on disk. The duplication is
+load-bearing. Load-bearing duplication is only safe if it cannot drift, so
+`scripts/test-single-flight.mjs` now holds all five to one behavioural contract
+— concurrent callers share one fetch, a settled key is released, a rejected
+fetch is released so a failure never becomes a cached answer, distinct keys
+stay independent — and kills fourteen mutants of the five sources to prove the
+contract bites.
+
+That contract also found a real defect. `createSingleFlightCache()` built every
+cache on one module-level map, so two caches keyed alike deduped each other's
+work and one cache's `clear()` dropped the other's in-flight promises — while
+the interface promised an instance. The map now lives inside the factory, and
+the hoisted-map version is the falsifier that must fail the isolation check.
+The battery could not see that mutant; it drives one cache. It took a second
+falsifier, which is the point: a check that cannot see a defect is not evidence
+about it.
+
+Two mutants of my own were wrong before the test was. `samePromise` asserted
+that two concurrent callers receive the identical promise object, which an
+`async` function can never do — one upstream call is the real claim. And a
+mutant regex matched `if (existing) return existing;` on one line, which
+TypeScript reformats onto two, so the mutant changed nothing; the
+changed-nothing assertion caught it. A mutant that matches nothing proves
+nothing.
