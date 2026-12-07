@@ -31,6 +31,19 @@ import { globalSingleFlight } from "./cache-single-flight.js";
 //   /api/atlas/coastal                   BMKG Priok tide forecast (src/coastal.ts)
 //   /api/jakarta/*                       dashboard feeds: BMKG, PetaBencana, official layers (src/jakarta.ts)
 //   /api/health                          liveness + tile archive presence
+//
+// EXPORTS: this module exports `default` (the fetch handler) and the `Env`
+// type, and NOTHING else. workerd treats every named export of an entry module
+// as a possible entrypoint and validates it at startup, so a plain value
+// export aborts the Worker before it serves anything:
+//
+//   Uncaught TypeError: Incorrect type for map entry 'ATLAS_VERSION':
+//   the provided value is not of type 'function or ExportedHandler'.
+//
+// The deployed runtime tolerates it, so production was unaffected and `npm run
+// dev` was simply broken — nobody noticed, because no gate runs it. Every
+// helper below is module-private on purpose. If one needs to be shared, move
+// it to its own module and import it here; do not re-export it from this file.
 
 export interface Env {
   ASSETS: Fetcher;
@@ -42,7 +55,7 @@ const PMTILES_R2_KEY = "buildings/jakarta-v1.pmtiles"; // Overture footprints + 
 const WATERWAYS_PMTILES_PATH = "/jakarta-waterways.pmtiles";
 const WATERWAYS_PMTILES_R2_KEY = "buildings/jakarta-waterways.pmtiles"; // scripts/bake-osm-layers.py waterways
 
-export const ATLAS_VERSION = "1.0.0";
+const ATLAS_VERSION = "1.0.0";
 
 // The API's rate limit. 180 requests a minute per address is far above what
 // one reader makes (the atlas and the research page together ask for about a
@@ -52,14 +65,14 @@ const API_RATE_LIMIT = 600;
 const API_RATE_WINDOW_SECONDS = 60;
 
 // DKI Jakarta mainland and its immediate edge. Kepulauan Seribu is outside.
-export const CITY_BBOX = {
+const CITY_BBOX = {
   minLat: -6.40,
   maxLat: -6.08,
   minLon: 106.65,
   maxLon: 107.00,
 } as const;
 
-export function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
+function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   const headers = new Headers(init.headers);
   headers.set("content-type", "application/json; charset=utf-8");
   headers.set("access-control-allow-origin", "*");
@@ -262,7 +275,7 @@ async function loadAreas(env: Env, request: Request): Promise<CityAreasDoc | nul
   return null;
 }
 
-export function validObservation(stamp: string | null | undefined, maxAgeMs: number): boolean {
+function validObservation(stamp: string | null | undefined, maxAgeMs: number): boolean {
   const time = stamp ? Date.parse(stamp) : NaN;
   return Number.isFinite(time) && time <= Date.now() + 5 * 60000 && Date.now() - time <= maxAgeMs;
 }
@@ -373,8 +386,8 @@ async function handleBuildings(request: Request, env: Env): Promise<Response> {
 }
 
 // Public Earth-observation products. Fixed providers and bounded requests, never a user-supplied proxy URL.
-export const GIBS_BASE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best";
-export const ENV_PRODUCTS = [
+const GIBS_BASE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best";
+const ENV_PRODUCTS = [
   { id: "surface-water", layer: "MODIS_Combined_Flood_3-Day", maxzoom: 9, resolution: "250 m", units: "classification", legend: "MODIS_Flood", tier: "satellite-observation" },
   { id: "aerosol", layer: "MODIS_Terra_Aerosol", maxzoom: 6, resolution: "10 km", units: "AOD (unitless)", legend: "MODIS_VIIRS_AOD", tier: "satellite-observation" },
   { id: "satellite-rain", layer: "IMERG_Precipitation_Rate", maxzoom: 6, resolution: "0.1°", units: "mm/h", legend: "GPM_Precipitation_Rate", tier: "satellite-estimate" },
@@ -394,28 +407,28 @@ export const ENV_PRODUCTS = [
 ];
 // Five model sample points, one per mainland kota administrasi. Planning
 // locations for weather models, not rain gauges or district averages.
-export const RAIN_POINTS = [
+const RAIN_POINTS = [
   { id: "pusat", name: "Central Jakarta", name_id: "Jakarta Pusat", lat: -6.18, lng: 106.83 },
   { id: "utara", name: "North Jakarta", name_id: "Jakarta Utara", lat: -6.12, lng: 106.88 },
   { id: "barat", name: "West Jakarta", name_id: "Jakarta Barat", lat: -6.17, lng: 106.75 },
   { id: "selatan", name: "South Jakarta", name_id: "Jakarta Selatan", lat: -6.27, lng: 106.81 },
   { id: "timur", name: "East Jakarta", name_id: "Jakarta Timur", lat: -6.23, lng: 106.90 },
 ];
-export const CITY_CENTRE = { lat: -6.1754, lng: 106.8272 }; // Monas
+const CITY_CENTRE = { lat: -6.1754, lng: 106.8272 }; // Monas
 
 // A coarse wind sample over the same rectangle. These are REQUEST positions only:
 // Open-Meteo snaps each one to its own model cell and returns the cell, so the
 // response reports the cells the provider actually returned, deduplicated. The
 // count can therefore be smaller than this list, and that number is shown rather
 // than padded.
-export const WIND_SAMPLE_POINTS = [
+const WIND_SAMPLE_POINTS = [
   { lat: -6.12, lng: 106.72 }, { lat: -6.12, lng: 106.82 }, { lat: -6.12, lng: 106.92 },
   { lat: -6.19, lng: 106.72 }, { lat: -6.19, lng: 106.82 }, { lat: -6.19, lng: 106.92 },
   { lat: -6.26, lng: 106.72 }, { lat: -6.26, lng: 106.82 }, { lat: -6.26, lng: 106.92 },
   { lat: -6.33, lng: 106.77 }, { lat: -6.33, lng: 106.87 },
 ];
-export const WIND_FIELD_MAX_CELLS = 12;
-export async function fetchEnvironmentProvider(url: string, format: "json" | "text", ttl: number, timeoutMs?: number): Promise<{ body: any; fetchedAt: string } | null> {
+const WIND_FIELD_MAX_CELLS = 12;
+async function fetchEnvironmentProvider(url: string, format: "json" | "text", ttl: number, timeoutMs?: number): Promise<{ body: any; fetchedAt: string } | null> {
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(url);
   try { const hit = await cache.match(key); if (hit) return await hit.json(); } catch {}
@@ -432,12 +445,12 @@ export async function fetchEnvironmentProvider(url: string, format: "json" | "te
     } catch { return null; }
   });
 }
-export function normalizedUtc(time: unknown): string | null {
+function normalizedUtc(time: unknown): string | null {
   if (typeof time !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z?$/.test(time)) return null;
   const stamp = time.endsWith("Z") ? time : time + "Z";
   return Number.isFinite(Date.parse(stamp)) ? stamp : null;
 }
-export function positiveValue(value: unknown): number | null {
+function positiveValue(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 async function handleEnvironment(): Promise<Response> {
@@ -505,7 +518,7 @@ async function handleEnvironment(): Promise<Response> {
     fetchedAt: new Date().toISOString(),
   }, { headers: { "cache-control": "public, max-age=120" } });
 }
-export function forecastRequestUrl(): string {
+function forecastRequestUrl(): string {
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.searchParams.set("latitude", RAIN_POINTS.map(p => p.lat).join(","));
   url.searchParams.set("longitude", RAIN_POINTS.map(p => p.lng).join(","));
@@ -516,19 +529,19 @@ export function forecastRequestUrl(): string {
   url.searchParams.set("timezone", "UTC");
   return url.toString();
 }
-export function boundedNumber(value: unknown, min: number, max: number): number | null {
+function boundedNumber(value: unknown, min: number, max: number): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : null;
 }
-export function unitNumber(row: any, field: string, units: string[], min: number, max: number, ok: boolean): number | null {
+function unitNumber(row: any, field: string, units: string[], min: number, max: number, ok: boolean): number | null {
   return ok && units.includes(row?.current_units?.[field]) ? boundedNumber(row?.current?.[field], min, max) : null;
 }
-export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const rad = Math.PI / 180;
   const dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad;
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
-export async function loadWeatherPoints(): Promise<{ points: any[]; fetchedAt: string | null }> {
+async function loadWeatherPoints(): Promise<{ points: any[]; fetchedAt: string | null }> {
   const provider = await fetchEnvironmentProvider(forecastRequestUrl(), "json", 600);
   const body = Array.isArray(provider?.body) ? provider.body : [];
   const points = RAIN_POINTS.map((p, i) => {
@@ -568,14 +581,14 @@ async function handleRainfall(): Promise<Response> {
   }, { status: points.some(p => p.available) ? 200 : 503, headers: { "cache-control": "public, max-age=600" } });
 }
 
-export const WATCH_RAIN_ACTION = "People should avoid low streets at this sample. An administrator should inspect the satellite surface-water layer before closing a road. Model rain is not a flood map.";
-export const WATCH_WIND_ACTION = "People should secure loose materials and stay off exposed rooftops. An administrator should check cranes and trees at this sample. A gust is not a tropical depression.";
-export const WATCH_PRESSURE_ACTION = "Pressure at this sample is below 1000 hPa. Read it beside the storm list. Pressure alone does not name a tropical depression.";
-export const WATCH_STORM_ACTION = "A listed tropical cyclone is within 800 km. People should follow the national weather service. An administrator should read the Himawari cloud layer with the official track, not this distance alone.";
-export const WATCH_AIR_ACTION = "People should limit long outdoor exertion while this sample stays at or above US AQI 151. An administrator should open the aerosol layer. This point is a model, not a street monitor.";
-export const WATCH_AIR_SENSITIVE_ACTION = "Children, older people, pregnant people and anyone with heart or lung disease should reduce long outdoor exertion while this sample stays at US AQI 101 to 150. An administrator should open the haze lens. This point is a model, not a street monitor.";
+const WATCH_RAIN_ACTION = "People should avoid low streets at this sample. An administrator should inspect the satellite surface-water layer before closing a road. Model rain is not a flood map.";
+const WATCH_WIND_ACTION = "People should secure loose materials and stay off exposed rooftops. An administrator should check cranes and trees at this sample. A gust is not a tropical depression.";
+const WATCH_PRESSURE_ACTION = "Pressure at this sample is below 1000 hPa. Read it beside the storm list. Pressure alone does not name a tropical depression.";
+const WATCH_STORM_ACTION = "A listed tropical cyclone is within 800 km. People should follow the national weather service. An administrator should read the Himawari cloud layer with the official track, not this distance alone.";
+const WATCH_AIR_ACTION = "People should limit long outdoor exertion while this sample stays at or above US AQI 151. An administrator should open the aerosol layer. This point is a model, not a street monitor.";
+const WATCH_AIR_SENSITIVE_ACTION = "Children, older people, pregnant people and anyone with heart or lung disease should reduce long outdoor exertion while this sample stays at US AQI 101 to 150. An administrator should open the haze lens. This point is a model, not a street monitor.";
 
-export function gdacsIsCurrent(properties: any): boolean {
+function gdacsIsCurrent(properties: any): boolean {
   const flag = properties?.iscurrent;
   if (flag === true || flag === "true") {
     const end = normalizedUtc(properties?.todate);
@@ -677,7 +690,7 @@ async function handleCityWatch(): Promise<Response> {
 
 // Open-Meteo / CAMS air quality at the five sample points. Model estimates,
 // not monitoring stations; each row keeps its valid time.
-export async function loadAirPoints(): Promise<{ points: any[]; fetchedAt: string | null }> {
+async function loadAirPoints(): Promise<{ points: any[]; fetchedAt: string | null }> {
   const url = new URL("https://air-quality-api.open-meteo.com/v1/air-quality");
   url.searchParams.set("latitude", RAIN_POINTS.map(p => p.lat).join(","));
   url.searchParams.set("longitude", RAIN_POINTS.map(p => p.lng).join(","));
@@ -725,10 +738,10 @@ function airForecast(row: any, located: boolean): { t: string; pm25: number | nu
 
 // NASA FIRMS NOAA-20 VIIRS 375 m active fire detections, last 24 h, keyless
 // regional CSV. Satellite thermal anomalies, not confirmed fires.
-export const FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_SouthEast_Asia_24h.csv";
-export const FIRMS_HEADER = "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,confidence,version,bright_ti5,frp,daynight";
-export const HAZE_BBOX = { west: 94, south: -9, east: 120, north: 7 }; // Sumatra, Java, Kalimantan
-export function parseFires(csv: unknown): any[] | null {
+const FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_SouthEast_Asia_24h.csv";
+const FIRMS_HEADER = "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,confidence,version,bright_ti5,frp,daynight";
+const HAZE_BBOX = { west: 94, south: -9, east: 120, north: 7 }; // Sumatra, Java, Kalimantan
+function parseFires(csv: unknown): any[] | null {
   if (typeof csv !== "string" || csv.length > 12000000) return null;
   const lines = csv.trim().split(/\r?\n/);
   if (lines[0]?.trim() !== FIRMS_HEADER || lines.length > 100001) return null;
