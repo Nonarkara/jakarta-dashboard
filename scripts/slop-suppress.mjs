@@ -13,8 +13,8 @@
  *     a lie.
  *   - A suppression is listed, never silent. Every finding it swallows comes
  *     back in `suppressed` with the line that excused it.
- *   - A row may narrow itself by route, by VIEWPORT, by selector, and by
- *     EVIDENCE. The last two exist because a coarse row hides more than it
+ *   - A row may narrow itself by route, by VIEWPORT, by selector, by
+ *     EVIDENCE, and by a measured FLOOR (evidenceMin). The last two exist because a coarse row hides more than it
  *     excuses: "MSH-03 on /research" would swallow every future hole on that
  *     page, and "MP-01 on /" would swallow a phone regression — the dashboard's
  *     map is 58% at 1440 and 90% at 390, and only the first is a decision.
@@ -30,6 +30,11 @@ export function suppress(findings, route, entries, viewport) {
       if (e.viewport !== undefined && Number(e.viewport) !== Number(viewport)) return false;
       if (e.selectorIncludes && !String(f.selector).includes(e.selectorIncludes)) return false;
       if (e.evidenceIncludes && !JSON.stringify(f.evidence || {}).includes(e.evidenceIncludes)) return false;
+      // A row that excuses a measured value excuses that value, not every
+      // worse one: "58% at 1440" must not also excuse 30% at 1440.
+      for (const [k, min] of Object.entries(e.evidenceMin || {})) {
+        if (!(Number(f.evidence?.[k]) >= Number(min))) return false;
+      }
       return true;
     });
     if (hit) suppressed.push({ ...f, suppressedBy: hit.styleQuote || hit.reason });

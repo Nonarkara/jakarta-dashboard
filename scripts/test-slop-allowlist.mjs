@@ -123,5 +123,10 @@ assert.equal(suppress([mapFinding], '/', allowlist.entries, 1024).kept.length, 1
   'the same finding at 1024 must still report');
 assert.equal(suppress([mapFinding], '/atlas', allowlist.entries, 1440).kept.length, 1,
   'the row is scoped to the dashboard, not to every route');
+// …and by value: the owner accepted 58%, not whatever 1440 happens to measure.
+assert.equal(suppress([{ ...mapFinding, evidence: { visibleSharePct: 30, frameSharePct: 34 } }], '/', allowlist.entries, 1440).kept.length, 1,
+  'a map that shrinks below the accepted 58% at 1440 must still report');
+assert.equal(suppress([{ ...mapFinding, evidence: {} }], '/', allowlist.entries, 1440).kept.length, 1,
+  'a finding with no measured share cannot be excused by a floor');
 
-console.log(`PASS slop allowlist: ${allowlist.entries.length} suppressions and ${allowlist.notSuppressible.length} preservation constraints still match STYLE.md and the tree, none expired; S0 is never suppressed, a suppression is listed, and route/viewport/evidence narrowing all bite`);
+console.log(`PASS slop allowlist: ${allowlist.entries.length} suppressions and ${allowlist.notSuppressible.length} preservation constraints still match STYLE.md and the tree, none expired; S0 is never suppressed, a suppression is listed, and route/viewport/evidence/floor narrowing all bite`);

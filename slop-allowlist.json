@@ -41,6 +41,7 @@
       "pattern": "MP-01",
       "route": "/",
       "viewport": 1440,
+      "evidenceMin": { "visibleSharePct": 58 },
       "selector": "public/jakarta-design.css:1098 .map-panel",
       "reason": "At 1440 the dashboard's map is 58% of the first screen: the frame is 62% and the atlas's own chrome inside it costs four points. The owner ruled on 7 December 2026 that this is the accepted composition — the ledger, the source control and the map share the first screen and growing the map pushes them down. Scoped to the width on purpose: 320-1024 pass at 78-91%, and a row without the viewport would hide a phone regression.",
       "styleQuote": "rule dashboard-map-share in jakarta-design.css: on the dashboard at 1440 the map's visible share of the first screen is 58% — the frame is 62% and the atlas's own chrome inside it costs the last four points. That is the accepted composition, decided on 7 December 2026: the ledger, the source control and the map share the first screen, and growing the map pushes them down. It is scoped to that width on purpose — every narrower width passes at 78–91%, and a row that swallowed those would hide a real regression.",
