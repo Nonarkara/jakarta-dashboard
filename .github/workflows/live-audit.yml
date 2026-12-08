@@ -65,7 +65,7 @@ jobs:
         run: npm run geometry -- https://jakarta.nonarkara.org "$RUNNER_TEMP/live-audit/geometry"
 
       - name: Save available screenshots
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (failure() || github.event_name == 'workflow_dispatch') }}
         uses: actions/upload-artifact@v7
         with:
           name: live-audit-${{ matrix.audit }}

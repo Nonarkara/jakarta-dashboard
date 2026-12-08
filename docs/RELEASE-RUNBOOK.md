@@ -105,7 +105,7 @@ exists.
   against `npm run dev` with `ATLAS_URL` set to the local Worker and `ARCHIVE_BASE`
   set to the production tile origin. The release still runs it against the new
   build. The separate `live-audit` workflow runs the rendered and geometry audits
-  independently against production and retains their available screenshots for
-  seven days.
+  independently against production. Failed jobs and manually dispatched runs
+  retain their available screenshots for seven days.
 - It does not triage S1 findings. The slop checker gates on S0 only; its S1
   output is a prompt to investigate, never a numeric failure.
