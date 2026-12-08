@@ -470,6 +470,23 @@ function withBaseline(mutate) {
   writeFileSync(BASELINE, JSON.stringify(b, null, 2) + "\n");
 }
 
+const BURIED_ACTION_ROUTE = "/sl-absolute-limit/";
+const BURIED_ACTION_REASON = "a synthetic exemption for the buried primary action";
+const buriedActionFixture = {
+  routes: BURIED_ACTION_ROUTE,
+  site: () => {
+    const dir = path.join(COPY, "sl-absolute-limit");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "index.html"), `<!doctype html><html lang="en">
+      <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+      <body data-spatial-primary="#open-map">
+        <header><a href="#open-map" style="background:#1957a7;color:white;padding:10px;display:inline-block">Skip to map</a></header>
+        <main><div style="height:2000px"></div><button id="open-map">Open map</button></main>
+      </body></html>`);
+  },
+  cleanupSite: () => rmSync(path.join(COPY, "sl-absolute-limit"), { recursive: true, force: true }),
+};
+
 const BASELINE_RULES = [
   {
     name: "a reason for a decision that no longer exists",
@@ -501,25 +518,13 @@ const BASELINE_RULES = [
     },
   },
   {
+    ...buriedActionFixture,
     name: "an absolute limit catches a buried primary action despite earlier chrome",
     expect: "the first thing you can do is",
-    also: ["sl-absolute-limit"],
-    full: true,
+    also: [BURIED_ACTION_ROUTE],
     mutate: (b) => {
       b.limits = { ...b.limits, firstAction: 200 };
     },
-    site: () => {
-      const dir = path.join(COPY, "sl-absolute-limit");
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(path.join(dir, "index.html"), `<!doctype html><html lang="en">
-        <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-        <body data-spatial-primary="#open-map">
-          <header><a href="#open-map" style="background:#1957a7;color:white;padding:10px;display:inline-block">Skip to map</a></header>
-          <main><div style="height:2000px"></div><button id="open-map">Open map</button></main>
-        </body></html>`);
-    },
-    cleanupSite: () => rmSync(path.join(COPY, "sl-absolute-limit"), { recursive: true, force: true }),
-    routes: "/sl-absolute-limit/",
   },
   {
     name: "a page the baseline has never seen, with a long scroll before the action",
@@ -549,14 +554,15 @@ const BASELINE_RULES = [
     cleanupSite: () => rmSync(path.join(COPY, "sl-never-seen"), { recursive: true, force: true }),
   },
   {
+    ...buriedActionFixture,
     name: "an exemption that is written down excuses the limit it names",
     expect: null,
+    also: [`exceeds 200px, exempted: ${BURIED_ACTION_REASON}`],
     note: "the written exemption let the limit pass",
-    full: false,
     mutate: (b) => {
       b.limits = { ...b.limits, firstAction: 200 };
       b.exempt = [
-        { route: "/", check: "firstAction", why: "a synthetic exemption, written down for falsification" },
+        { route: BURIED_ACTION_ROUTE, check: "firstAction", why: BURIED_ACTION_REASON },
       ];
     },
   },
@@ -706,9 +712,8 @@ for (const rule of BASELINE_RULES) {
   requireFinished(res);
   if (rule.cleanupSite) rule.cleanupSite();
   writeFileSync(BASELINE, BASELINE_SAVED);
+  const missingEvidence = (rule.also || []).some((item) => !res.out.includes(item));
   if (rule.expect === null) {
-    // This one must PASS: the page has no <main>, and the gate must measure
-    // it rather than time out on it.
     if (!res.pass) {
       console.error(
         `  ✗ ${rule.name} — the gate failed instead of measuring it:\n${excerpt(res.out)}`,
@@ -716,6 +721,9 @@ for (const rule of BASELINE_RULES) {
       failures++;
     } else if (res.out.includes("timed out waiting for the page")) {
       console.error(`  ✗ ${rule.name} — the gate timed out on it. The body fallback is not working.`);
+      failures++;
+    } else if (missingEvidence) {
+      console.error(`  ✗ ${rule.name} — the gate passed without reporting ${rule.also.join(", ")}:\n${excerpt(res.out)}`);
       failures++;
     } else {
       console.log(`  · caught: ${rule.name}  [${rule.note || "the gate measured it"}]`);
@@ -727,7 +735,7 @@ for (const rule of BASELINE_RULES) {
     failures++;
   } else if (
     !res.out.includes(rule.expect) ||
-    (rule.also || []).some((a) => !res.out.includes(a)) ||
+    missingEvidence ||
     (rule.not || []).some((n) => res.out.includes(n))
   ) {
     console.error(

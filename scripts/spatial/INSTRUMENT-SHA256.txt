@@ -2,5 +2,5 @@
 # Jakarta extends the upstream probe with declared primary actions and regression fixtures.
 # Update these hashes and review the receipt whenever the instrument changes.
 9fc4743cabc6325fed56688e07aa4d69fb156cf756e1e5b65829d7f0dc87bf72  spatial-check.mjs
-1d35831315e3050902dea64e9311b86d50cced86a689df246925cdaab31050e0  spatial-falsify.mjs
+d9cb45c987602da4c1f51c089c58f1cad90a2bccfdb0a87552baeb32635296fa  spatial-falsify.mjs
 8b0d098196c70bf6d72cb02d671cc12efb8edf04cd2a935bd29d3ca7ec3b2dd8  spatial-probe.js

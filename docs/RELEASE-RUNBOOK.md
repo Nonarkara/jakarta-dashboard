@@ -101,8 +101,11 @@ exists.
 - It does not prove the page is beautiful. `audit:design` checks objective
   contracts; it cannot judge composition. Screenshots and an independent review
   are still required, and builder ≠ auditor.
-- It does not run the rendered audit in CI. That audit needs a deployed URL, so
-  it runs here and only here — which is why a pull request can merge green while
-  the live audit would fail. Closing that is open work.
+- The production gate does not run the live rendered audit. Run it before a push
+  against `npm run dev` with `ATLAS_URL` set to the local Worker and `ARCHIVE_BASE`
+  set to the production tile origin. The release still runs it against the new
+  build. The separate `live-audit` workflow runs the rendered and geometry audits
+  independently against production. Failed jobs and manually dispatched runs
+  retain their available screenshots for seven days.
 - It does not triage S1 findings. The slop checker gates on S0 only; its S1
   output is a prompt to investigate, never a numeric failure.

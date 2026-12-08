@@ -20,10 +20,16 @@
  *     map is 58% at 1440 and 90% at 390, and only the first is a decision.
  */
 export function suppress(findings, route, entries, viewport) {
+  const today = new Date().toISOString().slice(0, 10);
+  const activeEntries = (entries || []).filter(({ expires }) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expires) || expires <= today) return false;
+    const date = new Date(expires);
+    return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === expires;
+  });
   const kept = [];
   const suppressed = [];
   for (const f of findings) {
-    const hit = (entries || []).find((e) => {
+    const hit = activeEntries.find((e) => {
       if (f.severity === 'S0') return false;
       if (!(e.pattern || '').split(',').map((s) => s.trim()).includes(f.pattern)) return false;
       if (e.route && e.route !== route) return false;
@@ -33,7 +39,8 @@ export function suppress(findings, route, entries, viewport) {
       // A row that excuses a measured value excuses that value, not every
       // worse one: "58% at 1440" must not also excuse 30% at 1440.
       for (const [k, min] of Object.entries(e.evidenceMin || {})) {
-        if (!(Number(f.evidence?.[k]) >= Number(min))) return false;
+        const value = f.evidence?.[k];
+        if (!Number.isFinite(value) || !Number.isFinite(min) || value < min) return false;
       }
       return true;
     });

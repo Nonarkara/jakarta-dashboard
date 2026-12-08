@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const TMP = path.join(ROOT, 'out', 'slop-fixtures');
-const PACKET = path.join(ROOT, 'out', 'slop-fixture', 'findings.json');
 
 /**
  * Distinct, substantial prose, so SP-03's 180-word floor is real.
@@ -143,7 +142,8 @@ function runFixture(name, defects, extra = {}) {
     ...(extra.args || []),
   ], { cwd: ROOT, encoding: 'utf8' });
   if (result.error) throw result.error;
-  const packet = JSON.parse(readFileSync(PACKET, 'utf8'));
+  assert.ok([0, 1, 2].includes(result.status), result.stderr || `${name}: checker did not return a verdict`);
+  const packet = JSON.parse(readFileSync(path.join(dir, 'evidence', 'findings.json'), 'utf8'));
   return { packet, exitCode: result.status, stdout: result.stdout };
 }
 
@@ -220,5 +220,36 @@ const others = Object.values(DEFECTS).map((e) => e.pattern);
 assert.deepEqual(dockedFrame.packet.findings.filter((f) => others.includes(f.pattern)), [],
   `the docked frame raised another defect's pattern: ${dockedFrame.packet.findings.filter((f) => others.includes(f.pattern)).map((f) => f.pattern).join(', ')}`);
 
+const unreadableFrame = runFixture('iframe-map-unavailable', new Set(), {
+  parent: IFRAME_PARENT,
+  files: { 'child.html': '<!doctype html><html lang="en"><body><p>Map unavailable</p></body></html>' },
+  args: frameArgs,
+});
+assert.equal(unreadableFrame.exitCode, 2, 'a missing primary map must stop the gate');
+assert.equal(unreadableFrame.packet.verdict, 'unverified');
+assert.ok(unreadableFrame.packet.unverified.some(f => f.pattern === 'MP-01/IF-02' && /holds no #atlas-map/.test(f.reason)),
+  'the receipt explains why the primary frame could not be measured');
+
+const atlasArgs = ['--fixture-map=#atlas-map'];
+const veiledAtlas = iframeChild(false).replace('</body>',
+  '<div id="atlas-map-loading" style="position:absolute;inset:0;background:white">Loading map</div></body>');
+const recoveredAtlas = runFixture('atlas-recovered', new Set(), {
+  parent: veiledAtlas.replace('</body>',
+    `<script>setTimeout(() => document.getElementById('atlas-map-loading').hidden = true, 500)</script></body>`),
+  args: atlasArgs,
+});
+assert.equal(recoveredAtlas.exitCode, 0, 'the checker must wait until a standalone map is visible');
+assert.deepEqual(recoveredAtlas.packet.advisory.filter(f => f.pattern === 'MP-01').map(f => f.evidence.visibleSharePct), [100, 100]);
+
+const unavailableAtlas = runFixture('atlas-veiled', new Set(), {
+  parent: veiledAtlas.replace('Loading map', 'Map unavailable'),
+  args: atlasArgs,
+});
+assert.equal(unavailableAtlas.exitCode, 2, 'a standalone map under a persistent loading veil must stop the gate');
+assert.equal(unavailableAtlas.packet.verdict, 'unverified');
+assert.deepEqual(unavailableAtlas.packet.unverified.filter(f => f.pattern === 'MP-01').map(f => f.viewport), [390, 1440]);
+assert.ok(unavailableAtlas.packet.unverified.some(f => f.pattern === 'MP-01' && /veil never lifted/.test(f.reason)),
+  'the receipt identifies the veil as the reason the standalone map could not be measured');
+
 rmSync(TMP, { recursive: true, force: true });
-console.log('PASS slop-check iframe: a full-frame map raises nothing, a docked one raises MP-01 about the child map and not about the frame');
+console.log('PASS slop-check map fixtures: visible maps are measured, a dock reduces map share, and missing or veiled maps stop the gate');

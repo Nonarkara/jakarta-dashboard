@@ -22,9 +22,8 @@
 // missing from CI.
 //
 // Severity follows docs/design/SLOP-ADOPTION.md §7: S0 geometry is automatic,
-// everything else is a declared budget and a prompt to investigate. This exits
-// non-zero on S0 only. gate-local.sh is the one definition of green; this is
-// one of its steps, never a parallel gate.
+// everything else is a declared budget and a prompt to investigate. S0 and
+// unverified primary maps stop the gate. gate-local.sh runs this as one step.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -39,6 +38,7 @@ const ONLY = argv.find((a) => a.startsWith('--route='))?.slice('--route='.length
 const SHOTS = argv.includes('--shots');
 const FIXTURE = argv.includes('--fixture');
 const FIXTURE_DIR = argv.find((a) => a.startsWith('--fixture-dir='))?.slice('--fixture-dir='.length);
+const FIXTURE_MAP = argv.find((a) => a.startsWith('--fixture-map='))?.slice('--fixture-map='.length);
 const QUICK = argv.includes('--quick');
 // The fixture falsifier has to be able to exercise the iframe branch, so the
 // frame pair can be named on the command line. A fixture never gets the
@@ -52,7 +52,9 @@ const FIXTURE_IFRAME = IFRAME_ARG
 // A fixture run must not overwrite the real evidence packet: the falsifier runs
 // after the real check in the gate, and it used to leave the packet describing a
 // 60vh-void fixture instead of the product.
-const OUT = FIXTURE ? path.join(ROOT, 'out', 'slop-fixture') : path.join(ROOT, 'out', 'slop');
+const OUT = FIXTURE && FIXTURE_DIR
+  ? path.resolve(ROOT, FIXTURE_DIR, 'evidence')
+  : path.join(ROOT, 'out', FIXTURE ? 'slop-fixture' : 'slop');
 
 // The routes that SHIP. /atlas-open is deliberately absent: build-route-site.mjs
 // builds it as a measurement variant for the chrome census, injecting a drawer
@@ -60,6 +62,8 @@ const OUT = FIXTURE ? path.join(ROOT, 'out', 'slop-fixture') : path.join(ROOT, '
 // for occlusion produced 24 S0 that no user could ever meet — a gate must not
 // fail on a page that does not exist.
 const ROUTES = ['/', '/atlas', '/research'];
+if (ONLY && !ROUTES.includes(ONLY)) throw new Error(`unknown route ${ONLY}`);
+const routes = FIXTURE ? ['/'] : (ONLY ? [ONLY] : ROUTES);
 
 // A route whose map lives in the same document can be sampled for visible map
 // share. A route whose map is an iframe cannot be sampled by the parent alone —
@@ -432,10 +436,21 @@ const MEASURE = (opts) => {
     }
   }
 
+  const mapIsVeiled = (d) => {
+    const veil = d.getElementById('atlas-map-loading');
+    if (!veil) return false;
+    const { width, height } = veil.getBoundingClientRect();
+    return width > 0 && height > 0 && d.defaultView.getComputedStyle(veil).visibility === 'visible';
+  };
+
   // ── MP-01 visible map share (O19), same-document routes only ─────────────
   if (opts.mapSelector) {
     const mapEl = document.querySelector(opts.mapSelector);
-    if (mapEl) {
+    if (!mapEl) {
+      U.push({ pattern: 'MP-01', selector: opts.mapSelector, reason: 'the map element is missing' });
+    } else if (mapIsVeiled(document)) {
+      U.push({ pattern: 'MP-01', selector: opts.mapSelector, reason: 'the map veil never lifted' });
+    } else {
       let mapPoints = 0;
       let total = 0;
       for (let iy = 0; iy < 32; iy++) {
@@ -481,15 +496,12 @@ const MEASURE = (opts) => {
       });
     } else {
       const childMap = child.querySelector(opts.iframeMap.childMap);
-      const veil = child.getElementById('atlas-map-loading');
-      const veiled = !!veil && veil.offsetParent !== null
-        && child.defaultView.getComputedStyle(veil).display !== 'none';
       if (!childMap) {
         U.push({
           pattern: 'MP-01/IF-02', selector: opts.iframeMap.iframe,
           reason: `the frame loaded but holds no ${opts.iframeMap.childMap}`,
         });
-      } else if (veiled) {
+      } else if (mapIsVeiled(child)) {
         U.push({
           pattern: 'MP-01/IF-02', selector: opts.iframeMap.iframe,
           reason: 'the map veil never lifted, so every point over the frame is the veil and not the map',
@@ -733,7 +745,8 @@ async function settle(page, quick) {
     undefined,
     { timeout: 30000, polling: 100 },
   );
-  await page.evaluate(() => document.fonts && document.fonts.ready);
+  await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded',
+    undefined, { timeout: 15000, polling: 100 });
   // The map animates forever, so settle on the document's own geometry rather
   // than on the whole page. A fixture has no map and no web fonts, so it does
   // not need the full window.
@@ -753,37 +766,25 @@ async function settle(page, quick) {
 }
 
 /**
- * A map inside a frame is not ready when its parent is.
+ * Wait for tiles past the loading veil on both map routes. A persistent veil
+ * can contain an outage message even while the map element exists underneath.
  *
- * The atlas raises a veil over the whole frame while its tiles arrive, and a
- * measurement taken through the veil measures the veil — a map share of zero
- * that is a fact about the instrument's timing and not about the page. So the
- * frame is waited for the way audit-rendered.mjs waits for the atlas page:
- * parsed, map present, veil lifted, then a beat for the tiles to paint.
- *
- * A timeout is NOT fatal and NOT silent: MEASURE then reports the frame as
- * UNVERIFIED with the reason it could not see, which is a true statement, and
- * the rest of the route is still measured.
+ * On timeout, collect the rest of the evidence. An unverified primary map
+ * stops the gate after the report is written.
  */
-async function waitForFrameMap(page, cfg) {
+async function waitForMap(page, selector, iframe) {
+  const mapDocument = iframe ? page.frameLocator(iframe) : page;
+  const timeout = QUICK ? 1000 : 45000;
+  const deadline = Date.now() + timeout;
   try {
-    await page.waitForFunction(
-      ({ iframe, childMap }) => {
-        const f = document.querySelector(iframe);
-        let d = null;
-        try { d = f && f.contentDocument; } catch { return false; }
-        if (!d || !d.body || d.readyState === 'loading') return false;
-        const veil = d.getElementById('atlas-map-loading');
-        if (veil && veil.offsetParent !== null && d.defaultView.getComputedStyle(veil).display !== 'none') return false;
-        return !!d.querySelector(childMap);
-      },
-      cfg,
-      { timeout: 45000, polling: 200 },
-    );
+    await mapDocument.locator(selector).waitFor({ state: 'attached', timeout });
+    await mapDocument.locator('#atlas-map-loading').waitFor({
+      state: 'hidden', timeout: Math.max(1, deadline - Date.now()),
+    });
   } catch {
     return;
   }
-  await page.waitForTimeout(3000);
+  if (!QUICK) await page.waitForTimeout(3000);
 }
 
 function prepareBuild() {
@@ -816,21 +817,20 @@ try {
   server = served.server;
   const base = `http://127.0.0.1:${served.port}`;
 
-  const routes = FIXTURE ? ['/'] : (ONLY ? [ONLY] : ROUTES);
-  if (ONLY && !ROUTES.includes(ONLY)) throw new Error(`unknown route ${ONLY}`);
   const context = await browser.newContext();
   const page = await context.newPage();
   for (const route of routes) {
     for (const [w, h] of VIEWPORTS) {
       await page.setViewportSize({ width: w, height: h });
-      await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      const response = await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      if (!response?.ok()) throw new Error(`Cannot audit ${route} @${w}px: HTTP ${response?.status() ?? 'unknown'}`);
       await settle(page, QUICK);
       const iframeMap = FIXTURE ? FIXTURE_IFRAME : (IFRAME_MAPS[route] || null);
-      if (iframeMap) await waitForFrameMap(page, iframeMap);
-      const result = await page.evaluate(MEASURE, {
-        mapSelector: MAP_ROUTES[route] || null,
-        iframeMap,
-      });
+      const mapSelector = FIXTURE ? (FIXTURE_MAP || null) : (MAP_ROUTES[route] || null);
+      if (iframeMap || mapSelector) {
+        await waitForMap(page, iframeMap?.childMap || mapSelector, iframeMap?.iframe);
+      }
+      const result = await page.evaluate(MEASURE, { mapSelector, iframeMap });
       const { kept, suppressed } = suppressFor(result.findings, route, w);
       for (const f of kept) findings.push({ ...f, route, viewport: w });
       for (const f of suppressed) suppressedAll.push({ ...f, route, viewport: w });
@@ -848,17 +848,20 @@ try {
 }
 
 const s0 = findings.filter((f) => f.severity === 'S0');
+const unverifiedMaps = unverified.filter(({ pattern }) => pattern === 'MP-01' || pattern === 'MP-01/IF-02');
+const verdict = s0.length ? 'failed' : unverifiedMaps.length ? 'unverified' : 'passed';
 mkdirSync(OUT, { recursive: true });
 writeFileSync(path.join(OUT, 'findings.json'), JSON.stringify({
   generatedAt: new Date().toISOString(),
-  routes: FIXTURE ? ['/'] : ROUTES,
+  routes,
   viewports: VIEWPORTS,
-  policy: 'S0 is automatic; everything else is a declared budget and a prompt to investigate (docs/design/SLOP-ADOPTION.md §7)',
+  policy: 'S0 fails, unreadable primary maps are unverified, and other findings are prompts (docs/design/SLOP-ADOPTION.md §7)',
+  verdict,
   findings, advisory, unverified, suppressed: suppressedAll,
 }, null, 2));
 
 for (const f of findings) console.log(`${f.severity} ${f.pattern} ${f.route} @${f.viewport} ${f.selector} ${JSON.stringify(f.evidence)}`);
 for (const s of suppressedAll) console.log(`SUPPRESSED ${s.pattern} ${s.route} @${s.viewport} ${s.selector} — ${s.suppressedBy}`);
 for (const u of unverified) console.log(`UNVERIFIED ${u.pattern} ${u.route} @${u.viewport} ${u.selector} — ${u.reason}`);
-console.log(`SUMMARY S0=${s0.length} findings=${findings.length} suppressed=${suppressedAll.length} advisory=${advisory.length} unverified=${unverified.length} out=${path.relative(ROOT, OUT)}`);
-process.exit(s0.length ? 1 : 0);
+console.log(`SUMMARY verdict=${verdict} S0=${s0.length} findings=${findings.length} suppressed=${suppressedAll.length} advisory=${advisory.length} unverified=${unverified.length} out=${path.relative(ROOT, OUT)}`);
+process.exit(verdict === 'failed' ? 1 : verdict === 'unverified' ? 2 : 0);
