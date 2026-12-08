@@ -62,6 +62,8 @@ const OUT = FIXTURE && FIXTURE_DIR
 // for occlusion produced 24 S0 that no user could ever meet — a gate must not
 // fail on a page that does not exist.
 const ROUTES = ['/', '/atlas', '/research'];
+if (ONLY && !ROUTES.includes(ONLY)) throw new Error(`unknown route ${ONLY}`);
+const routes = FIXTURE ? ['/'] : (ONLY ? [ONLY] : ROUTES);
 
 // A route whose map lives in the same document can be sampled for visible map
 // share. A route whose map is an iframe cannot be sampled by the parent alone —
@@ -820,8 +822,6 @@ try {
   server = served.server;
   const base = `http://127.0.0.1:${served.port}`;
 
-  const routes = FIXTURE ? ['/'] : (ONLY ? [ONLY] : ROUTES);
-  if (ONLY && !ROUTES.includes(ONLY)) throw new Error(`unknown route ${ONLY}`);
   const context = await browser.newContext();
   const page = await context.newPage();
   for (const route of routes) {
@@ -858,7 +858,7 @@ const verdict = s0.length ? 'failed' : unverifiedMaps.length ? 'unverified' : 'p
 mkdirSync(OUT, { recursive: true });
 writeFileSync(path.join(OUT, 'findings.json'), JSON.stringify({
   generatedAt: new Date().toISOString(),
-  routes: FIXTURE ? ['/'] : ROUTES,
+  routes,
   viewports: VIEWPORTS,
   policy: 'S0 fails, unreadable primary maps are unverified, and other findings are prompts (docs/design/SLOP-ADOPTION.md §7)',
   verdict,
