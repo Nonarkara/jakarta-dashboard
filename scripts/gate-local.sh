@@ -87,7 +87,7 @@ echo ""
 # It gates on S0 ONLY. An S1 finding is a declared budget and a prompt to
 # investigate, never a numeric failure — MSH-LAW.md §6 says the same about
 # chrome footprint, and the guide's own O2 forbids scores and quotas. The
-# checker exits non-zero only when geometry is actually broken.
+# checker also exits nonzero when a primary map could not be measured.
 echo "--- 9/10 slop check (S0 gates) ---"
 node scripts/slop-check.mjs
 echo ""

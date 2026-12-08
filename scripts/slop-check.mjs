@@ -52,7 +52,9 @@ const FIXTURE_IFRAME = IFRAME_ARG
 // A fixture run must not overwrite the real evidence packet: the falsifier runs
 // after the real check in the gate, and it used to leave the packet describing a
 // 60vh-void fixture instead of the product.
-const OUT = FIXTURE ? path.join(ROOT, 'out', 'slop-fixture') : path.join(ROOT, 'out', 'slop');
+const OUT = FIXTURE && FIXTURE_DIR
+  ? path.resolve(ROOT, FIXTURE_DIR, 'evidence')
+  : path.join(ROOT, 'out', FIXTURE ? 'slop-fixture' : 'slop');
 
 // The routes that SHIP. /atlas-open is deliberately absent: build-route-site.mjs
 // builds it as a measurement variant for the chrome census, injecting a drawer
@@ -457,6 +459,8 @@ const MEASURE = (opts) => {
       } else {
         A.push({ pattern: 'MP-01', selector: opts.mapSelector, evidence: { visibleSharePct: pct, status: 'pass' } });
       }
+    } else {
+      U.push({ pattern: 'MP-01', selector: opts.mapSelector, reason: 'the map element is missing' });
     }
   } else if (opts.iframeMap) {
     // IF-01/IF-02. The dashboard's map is iframe#city-map. A parent may not
@@ -733,7 +737,8 @@ async function settle(page, quick) {
     undefined,
     { timeout: 30000, polling: 100 },
   );
-  await page.evaluate(() => document.fonts && document.fonts.ready);
+  await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded',
+    undefined, { timeout: 15000, polling: 100 });
   // The map animates forever, so settle on the document's own geometry rather
   // than on the whole page. A fixture has no map and no web fonts, so it does
   // not need the full window.
@@ -761,9 +766,8 @@ async function settle(page, quick) {
  * frame is waited for the way audit-rendered.mjs waits for the atlas page:
  * parsed, map present, veil lifted, then a beat for the tiles to paint.
  *
- * A timeout is NOT fatal and NOT silent: MEASURE then reports the frame as
- * UNVERIFIED with the reason it could not see, which is a true statement, and
- * the rest of the route is still measured.
+ * On timeout, collect the rest of the evidence. An unverified primary map
+ * stops the gate after the report is written.
  */
 async function waitForFrameMap(page, cfg) {
   try {
@@ -778,7 +782,7 @@ async function waitForFrameMap(page, cfg) {
         return !!d.querySelector(childMap);
       },
       cfg,
-      { timeout: 45000, polling: 200 },
+      { timeout: QUICK ? 1000 : 45000, polling: 200 },
     );
   } catch {
     return;
@@ -823,7 +827,8 @@ try {
   for (const route of routes) {
     for (const [w, h] of VIEWPORTS) {
       await page.setViewportSize({ width: w, height: h });
-      await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      const response = await page.goto(base + route, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      if (!response?.ok()) throw new Error(`Cannot audit ${route} @${w}px: HTTP ${response?.status() ?? 'unknown'}`);
       await settle(page, QUICK);
       const iframeMap = FIXTURE ? FIXTURE_IFRAME : (IFRAME_MAPS[route] || null);
       if (iframeMap) await waitForFrameMap(page, iframeMap);
@@ -848,17 +853,20 @@ try {
 }
 
 const s0 = findings.filter((f) => f.severity === 'S0');
+const unverifiedMaps = unverified.filter(({ pattern }) => pattern === 'MP-01' || pattern === 'MP-01/IF-02');
+const verdict = s0.length ? 'failed' : unverifiedMaps.length ? 'unverified' : 'passed';
 mkdirSync(OUT, { recursive: true });
 writeFileSync(path.join(OUT, 'findings.json'), JSON.stringify({
   generatedAt: new Date().toISOString(),
   routes: FIXTURE ? ['/'] : ROUTES,
   viewports: VIEWPORTS,
-  policy: 'S0 is automatic; everything else is a declared budget and a prompt to investigate (docs/design/SLOP-ADOPTION.md §7)',
+  policy: 'S0 fails, unreadable primary maps are unverified, and other findings are prompts (docs/design/SLOP-ADOPTION.md §7)',
+  verdict,
   findings, advisory, unverified, suppressed: suppressedAll,
 }, null, 2));
 
 for (const f of findings) console.log(`${f.severity} ${f.pattern} ${f.route} @${f.viewport} ${f.selector} ${JSON.stringify(f.evidence)}`);
 for (const s of suppressedAll) console.log(`SUPPRESSED ${s.pattern} ${s.route} @${s.viewport} ${s.selector} — ${s.suppressedBy}`);
 for (const u of unverified) console.log(`UNVERIFIED ${u.pattern} ${u.route} @${u.viewport} ${u.selector} — ${u.reason}`);
-console.log(`SUMMARY S0=${s0.length} findings=${findings.length} suppressed=${suppressedAll.length} advisory=${advisory.length} unverified=${unverified.length} out=${path.relative(ROOT, OUT)}`);
-process.exit(s0.length ? 1 : 0);
+console.log(`SUMMARY verdict=${verdict} S0=${s0.length} findings=${findings.length} suppressed=${suppressedAll.length} advisory=${advisory.length} unverified=${unverified.length} out=${path.relative(ROOT, OUT)}`);
+process.exit(verdict === 'failed' ? 1 : verdict === 'unverified' ? 2 : 0);

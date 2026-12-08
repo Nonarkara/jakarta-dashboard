@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const TMP = path.join(ROOT, 'out', 'slop-fixtures');
-const PACKET = path.join(ROOT, 'out', 'slop-fixture', 'findings.json');
 
 /**
  * Distinct, substantial prose, so SP-03's 180-word floor is real.
@@ -143,7 +142,8 @@ function runFixture(name, defects, extra = {}) {
     ...(extra.args || []),
   ], { cwd: ROOT, encoding: 'utf8' });
   if (result.error) throw result.error;
-  const packet = JSON.parse(readFileSync(PACKET, 'utf8'));
+  assert.ok([0, 1, 2].includes(result.status), result.stderr || `${name}: checker did not return a verdict`);
+  const packet = JSON.parse(readFileSync(path.join(dir, 'evidence', 'findings.json'), 'utf8'));
   return { packet, exitCode: result.status, stdout: result.stdout };
 }
 
@@ -219,6 +219,16 @@ assert.equal(dockedFrame.exitCode, 0, 'MP-01 is S1, so the run still exits zero'
 const others = Object.values(DEFECTS).map((e) => e.pattern);
 assert.deepEqual(dockedFrame.packet.findings.filter((f) => others.includes(f.pattern)), [],
   `the docked frame raised another defect's pattern: ${dockedFrame.packet.findings.filter((f) => others.includes(f.pattern)).map((f) => f.pattern).join(', ')}`);
+
+const unreadableFrame = runFixture('iframe-map-unavailable', new Set(), {
+  parent: IFRAME_PARENT,
+  files: { 'child.html': '<!doctype html><html lang="en"><body><p>Map unavailable</p></body></html>' },
+  args: frameArgs,
+});
+assert.equal(unreadableFrame.exitCode, 2, 'a missing primary map must stop the gate');
+assert.equal(unreadableFrame.packet.verdict, 'unverified');
+assert.ok(unreadableFrame.packet.unverified.some(f => f.pattern === 'MP-01/IF-02' && /holds no #atlas-map/.test(f.reason)),
+  'the receipt explains why the primary frame could not be measured');
 
 rmSync(TMP, { recursive: true, force: true });
 console.log('PASS slop-check iframe: a full-frame map raises nothing, a docked one raises MP-01 about the child map and not about the frame');

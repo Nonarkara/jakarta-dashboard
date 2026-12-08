@@ -64,10 +64,6 @@ const missingSelector = 'public/app.js:478 .a-class-that-was-deleted';
 assert.equal(selectorExists(missingSelector), false,
   'a selector that is not in the tree must not satisfy the check');
 
-const expired = { ...allowlist.entries[0], expires: '2020-01-01' };
-assert.equal(expired.expires > today, false,
-  'an expired row must not satisfy the expiry check');
-
 // ── the reading itself, driven without a browser ─────────────────────────────
 //
 // The allowlist was decorative for a week because nothing proved the checker
@@ -85,6 +81,10 @@ assert.equal(real.kept.length, 0, 'the figure-grid void on /research is suppress
 assert.equal(real.suppressed.length, 1, 'a suppression is LISTED, never silent');
 assert.equal(real.suppressed[0].suppressedBy, researchRow.styleQuote,
   'the listing names the STYLE.md line that excused it');
+for (const expires of ['2020-01-01', today, '2099-02-31', 'one day', undefined]) {
+  const result = suppress([voidFinding], '/research', [{ ...researchRow, expires }]);
+  assert.equal(result.kept.length, 1, 'an expired or invalid allowance must not hide a finding');
+}
 
 // An S0 is never suppressible, whatever the row says.
 const s0 = suppress([{ ...voidFinding, severity: 'S0' }], '/research', allowlist.entries);
@@ -128,5 +128,7 @@ assert.equal(suppress([{ ...mapFinding, evidence: { visibleSharePct: 30, frameSh
   'a map that shrinks below the accepted 58% at 1440 must still report');
 assert.equal(suppress([{ ...mapFinding, evidence: {} }], '/', allowlist.entries, 1440).kept.length, 1,
   'a finding with no measured share cannot be excused by a floor');
+assert.equal(suppress([{ ...mapFinding, evidence: { visibleSharePct: '58' } }], '/', allowlist.entries, 1440).kept.length, 1,
+  'a text value is not a measured map share');
 
 console.log(`PASS slop allowlist: ${allowlist.entries.length} suppressions and ${allowlist.notSuppressible.length} preservation constraints still match STYLE.md and the tree, none expired; S0 is never suppressed, a suppression is listed, and route/viewport/evidence/floor narrowing all bite`);

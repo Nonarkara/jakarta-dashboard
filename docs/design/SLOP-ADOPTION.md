@@ -321,7 +321,9 @@ quotas. For this product the resolution is:
 
 - **S0 geometry is automatic.** Horizontal overflow, an interactive covered by
   a fixed layer, a scroll trap, a dead primary control, a refusal rendered as
-  zero, a pass claimed for a surface never entered.
+  zero, a pass claimed for a surface never entered. The checker writes an
+  `unverified` verdict and exits 2 when either primary map cannot be measured.
+  A measured S0 defect exits 1. Both outcomes stop the production gate.
 - **Everything else is a declared budget in `STYLE.md`, per route** — atlas,
   dashboard, research — and a breach is a prompt to investigate, never a
   numeric failure. `MSH-LAW.md` §6 already says this about chrome footprint: a
