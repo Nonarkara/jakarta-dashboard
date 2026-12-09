@@ -451,9 +451,9 @@ async function boundedBytes(response: Response, maxBytes: number): Promise<Uint8
   return out;
 }
 // The largest feed is the GIBS capabilities XML: 6.5 MB on 2026-12-09 and
-// growing as layers are added. 32 MB leaves about 5x headroom and still stops
-// an endless or hostile body.
-const PROVIDER_MAX_BYTES = 32_000_000;
+// growing as layers are added. 16 MB leaves about 2.5x headroom; reading,
+// joining and decoding at the cap stays well inside the isolate's memory.
+const PROVIDER_MAX_BYTES = 16_000_000;
 async function fetchEnvironmentProvider(url: string, format: "json" | "text", ttl: number, timeoutMs?: number): Promise<{ body: any; fetchedAt: string } | null> {
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(url);

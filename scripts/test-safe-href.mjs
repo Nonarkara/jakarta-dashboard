@@ -34,7 +34,7 @@ assert.match(read('app.js'), /if\(safeHref\(waterScenario\.sourceUrl\)\)link\.hr
   assert.ok(def && /if\(!publisherHref\(url\)\)\{/.test(src), 'polder-budget links go through publisherHref');
   const ok = new Function(def.replace('const publisherHref=', 'return '))();
   for (const good of ['https://dsda.jakarta.go.id/x', '/data/jakarta-v1/polder-budget-context.json']) assert.ok(ok(good), 'allows ' + good);
-  for (const bad of ['javascript:alert(1)', 'javascript://%0Aalert(1)', 'data:text/html,x', '//evil.example', '/\\evil', '/data/x"onclick=y', '', null, 7]) assert.ok(!ok(bad), 'rejects ' + String(bad));
+  for (const bad of ['javascript:alert(1)', 'javascript://%0Aalert(1)', 'data:text/html,x', '//evil.example', '/\\evil', '/data/x"onclick=y', 'https://a.b/"onclick=x', 'https://a.b/c d', '', null, 7]) assert.ok(!ok(bad), 'rejects ' + String(bad));
 }
 // A rejected URL renders text, never href="" (a live link to this page).
 assert.doesNotMatch(read('app.js'), /<a href="' \+ escapeHtml\(safeHref\(product\.sourceUrl\)\) \+ '"[^']*'\) \+ '/, 'no unconditional source anchor');

@@ -183,14 +183,14 @@ try {
     assert.equal(wf.checkedAt,asked,'checkedAt is when the model was asked, not when the copy was served');
   }
   // An environment feed is read only up to its cap: an endless body is a 503
-  // for the route and stops being read near the cap (32 MB, 1 MB chunks).
+  // for the route and stops being read near the cap (16 MB, 1 MB chunks).
   {
     let pulled=0;const mb=new Uint8Array(1_000_000).fill(32),saved=globalThis.fetch;
     globalThis.fetch=async()=>new Response(new ReadableStream({pull(c){pulled++;if(pulled>60){c.close();return;}c.enqueue(mb);}}));
     const r=await request('/api/atlas/wind-field');
     globalThis.fetch=saved;
     assert.equal(r.status,503,'an oversized wind feed is an outage, not a field');
-    assert.ok(pulled<=34,'reading stopped near the cap, pulled '+pulled+' MB');
+    assert.ok(pulled<=18,'reading stopped near the cap, pulled '+pulled+' MB');
   }
 } finally { globalThis.fetch=originalFetch;globalThis.caches=originalCaches; }
 console.log('PASS environment contract: provider dates, product matrices, fixed radar host/paths, stale/future frames, UTC, complete forecast sums, zero and missing data');
