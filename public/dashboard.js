@@ -13,7 +13,10 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const num=(n,d=0)=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString(lang==='id'?'id-ID':'en-GB',{maximumFractionDigits:d}):'—';
 const date=(v)=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString(lang==='id'?'id-ID':'en-GB',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'})+' WIB':t('Waktu tidak tersedia','Time unavailable');
 const stale=(v,age,now=Date.now())=>!v||!Number.isFinite(Date.parse(v))||now-Date.parse(v)>age||Date.parse(v)>now+300000;
-const unavailable=(endpoint)=>'<p class="note">'+esc((endpoint&&feedRefusals.has(endpoint)&&refusalModule?refusalModule.refusalMessage(feedRefusals.get(endpoint),(en,id)=>t(id,en)):null)||t('Data tidak tersedia atau tidak lolos pemeriksaan.','Data unavailable or did not pass validation.'))+'</p>';
+const unavailable=(endpoint)=>'<p class="note">'+esc((endpoint&&feedRefusals.has(endpoint)&&refusalModule?refusalModule.refusalMessage(feedRefusals.get(endpoint),(en,id)=>t(id,en)):null)||outageNote(endpoint)||t('Data tidak tersedia atau tidak lolos pemeriksaan.','Data unavailable or did not pass validation.'))+'</p>';
+// An outage names its feed and since when, so "Data 4/5" can be traced to the one that is down.
+const failedSince=new Map();
+function outageNote(endpoint){const path=String(endpoint||'').split('?')[0];const s=path&&SOURCE_DESCRIPTORS.find(x=>x.endpoint===path);if(!s)return null;const since=failedSince.get(path);return t(s.name[0]+': tidak tersedia'+(since?' sejak '+clockTime(since):'')+'.',s.name[1]+': unavailable'+(since?' since '+clockTime(since):'')+'.');}
 const alertsUrl=()=>'/api/jakarta/alerts';
 const evidence=(source,tier,stamp,label)=>'<p class="meta">'+esc(source)+' · '+esc(tier)+'<br>'+esc(label||t('Berlaku','Valid'))+': '+esc(date(stamp))+'</p>';
 const pendingMapMessages=[];
@@ -328,7 +331,7 @@ function refreshTemporalStatus(){
 async function refresh(){
  const id=++refreshId;sourceChecking=true;renderSourceStatus();$('refresh').disabled=true;$('feed-status').textContent=t('Memeriksa data terbitan…','Checking published feeds…');
  const jobs=[['/api/jakarta/weather',d=>{weatherData=d;renderWeather();}],['/api/atlas/air-quality',d=>{airData=d;renderAir();}],['/api/jakarta/alerts?lang='+lang,d=>{alertsData=d;renderAlerts();}],['/api/jakarta/earthquake',d=>{quakeData=d;renderQuake();}],['/api/jakarta/flood-reports',d=>{floodData=d;renderFlood();}]];
- await Promise.all(jobs.map(async([url,render])=>{const d=await get(url);if(id===refreshId)render(d);}));
+ await Promise.all(jobs.map(async([url,render])=>{const d=await get(url);const path=url.split('?')[0],source=SOURCE_DESCRIPTORS.find(x=>x.endpoint===path);if(source){if(d&&source.hasData(d))failedSince.delete(path);else if(!failedSince.has(path))failedSince.set(path,Date.now());}if(id===refreshId)render(d);}));
  if(id!==refreshId)return;
  sourceChecking=false;sourceCheckedAt=Date.now();
  $('refresh').disabled=false;
