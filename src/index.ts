@@ -1215,6 +1215,8 @@ export default {
     if (response.status >= 500) headers.set("cache-control", "no-store");
     headers.set("x-content-type-options", "nosniff");
     headers.set("referrer-policy", "strict-origin-when-cross-origin");
+    // No includeSubDomains or preload: other hosts share the zone.
+    headers.set("strict-transport-security", "max-age=31536000");
     headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
     headers.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://services.arcgisonline.com https://tile.openstreetmap.org https://demotiles.maplibre.org https://gibs.earthdata.nasa.gov https://tilecache.rainviewer.com https://air-quality-api.open-meteo.com; img-src 'self' data: blob: https://gibs.earthdata.nasa.gov; frame-src 'self' https://datastudio.google.com https://lookerstudio.google.com https://www.youtube-nocookie.com https://cctv.balitower.co.id; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'");
     return new Response(request.method === "HEAD" ? null : response.body, { status: response.status, statusText: response.statusText, headers });

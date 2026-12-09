@@ -67,6 +67,7 @@ try {
   response = await request('/api/health');
   assert.equal(response.status, 503); assert.equal((await response.json()).ok, false);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000');
   assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'self'/);
   assert.equal((await request('/api/atlas/areas', { method: 'POST' })).status, 405);
 } finally { globalThis.fetch = originalFetch; globalThis.caches = originalCaches; }
