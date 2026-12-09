@@ -431,6 +431,7 @@ const WIND_FIELD_MAX_CELLS = 12;
 async function fetchEnvironmentProvider(url: string, format: "json" | "text", ttl: number, timeoutMs?: number): Promise<{ body: any; fetchedAt: string } | null> {
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(url);
+  // A cache read or write failure only costs a refetch, so it stays silent.
   try { const hit = await cache.match(key); if (hit) return await hit.json(); } catch {}
 
   // Single-flight: only one fetch runs per URL at a time. Concurrent
@@ -438,11 +439,15 @@ async function fetchEnvironmentProvider(url: string, format: "json" | "text", tt
   return globalSingleFlight.cached(url, async () => {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs ?? (format === "text" ? 30000 : 20000)) });
-      if (!response.ok) return null;
+      if (!response.ok) { console.warn("provider refused", new URL(url).host, response.status); return null; }
       const data = { body: format === "json" ? await response.json() : await response.text(), fetchedAt: new Date().toISOString() };
       try { await cache.put(key, Response.json(data, { headers: { "cache-control": `public, max-age=${ttl}` } })); } catch {}
       return data;
-    } catch { return null; }
+    } catch (error) {
+      // Timeout, network or parse failure: the caller shows "unavailable"; the log says which.
+      console.warn("provider failed", new URL(url).host, error instanceof Error ? error.name : String(error));
+      return null;
+    }
   });
 }
 function normalizedUtc(time: unknown): string | null {
