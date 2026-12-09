@@ -43,6 +43,8 @@ let fetched=0;globalThis.fetch=async url=>{fetched++;assert.equal(new URL(url).h
 const playlist=await handleHydrology(new Request('https://atlas.test/api/atlas/traffic-stream?camera='+camera),env);assert.equal(playlist.status,200);assert.equal(playlist.headers.get('cache-control'),'no-store');assert.match(await playlist.text(),/segment\/123\/file\.ts/);assert.equal(fetched,1);
 assert.equal((await handleHydrology(new Request('https://atlas.test/api/atlas/traffic-stream?camera='+camera+'&asset=../private'),env)).status,400);
 assert.equal((await handleHydrology(new Request('https://atlas.test/api/atlas/traffic-stream?camera=00000000-0000-0000-0000-000000000000'),env)).status,404);assert.equal(fetched,1);
+// A malformed catalogue (not JSON, or no streams array) is a 503, never a Worker 500.
+for (const body of [new Response("not json"), Response.json({streams:"x"}), Response.json(null)]) assert.equal((await handleHydrology(new Request("https://atlas.test/api/atlas/traffic-stream?camera="+camera),{ASSETS:{fetch:async()=>body}})).status,503);
 globalThis.fetch=originalFetch;
 // ── hydrology envelope reliability: outage, partial, malformed, cache faults ──
 const gaugeEnvelope=rows=>({response:rows.map((r,i)=>({id:'s'+i,name:r.name||'Gauge '+(i+1),longitude:106.83,latitude:-6.2,water_level:r.level,unit_display:'m',reading_at:r.at}))});
