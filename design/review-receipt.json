@@ -1,0 +1,38 @@
+{
+  "uiFingerprint": "c26b0846fbae8268285b22e5f14cea50c93f3396860e74b1e90bf854202415a1",
+  "auditor": "claude-sonnet-5.5",
+  "builder": "mavis",
+  "verdict": "PASS",
+  "url": "https://jakarta.nonarkara.org",
+  "build": "jakarta-atlas-20261207-1796646266-e58c2ff",
+  "widths": [320, 390, 768, 1024, 1440],
+  "langs": ["id", "en"],
+  "date": "2026-12-09",
+  "findings": [
+    {"status": "known, scheduled", "id": "F1", "route": "/ @1440", "note": "right panel section#alerts-panel and left section.panel.observations flagged SP-14 (inner scrollers taller than half viewport); live English render at 1440 showed the right panel populated, so the empty-half evidence only reproduced in the local no-data render"},
+    {"status": "known, scheduled", "id": "F2/F3/F14", "route": "/", "note": "local no-data render shows panels reading 'Data tidak tersedia atau tidak lolos pemeriksaan.' with 'Data 0/5'; live shows 'Data 5/5'. Heading wraps 'Model kualitas udara' / 'Rincian prakiraan' in the 220px panel at 1440"},
+    {"status": "known, scheduled", "id": "F4", "route": "/ and /atlas", "selector": "lens tab strip", "note": "strip clipped at right edge at every width (e.g. 'Hujan · 24 jam k' at 1440 on /)"},
+    {"status": "known, scheduled", "id": "F8", "route": "/atlas @390", "selector": "select (language)", "note": "native select 25px tall in masthead, versus compact EN button on /"},
+    {"status": "known, scheduled", "id": "F10", "route": "/atlas @390", "selector": "floating map controls", "note": "Pantauan kota / Riset & metode / Data dan sumber plus Lapisan form three clusters over the map on load"},
+    {"status": "known, scheduled", "id": "F11", "route": "/research @390", "note": "links measure 16-20px high (contents and source links); live measurement 10 elements under 24px"},
+    {"status": "known, scheduled", "id": "F12", "route": "all", "note": "CENSUS distinctTypeSizes 8 on /, 10 on /atlas, 5 on /research at 390"},
+    {"status": "advisory, not a finding", "id": "MSH-02", "selector": "button#language-toggle", "measurement": "wRatio 2.08, hRatio 2.0 (under the 2.5x limit)"},
+    {"status": "advisory, not a finding", "id": "MSH-02", "selector": "a.atlas-research-link:nth-child(2)", "measurement": "wRatio 1.18, hRatio 1.88"}
+  ],
+  "keptOnPurpose": [
+    {"item": "dashboard map share 58% at 1440 (live checker reports it suppressed)", "styleLine": "STYLE.md Allow: rule dashboard-map-share in jakarta-design.css"},
+    {"item": "research first screen as composed two-column index with reserved live-field frame", "styleLine": "STYLE.md Allow: rule research-figures in research.html"},
+    {"item": "map controls 44px, lens-panel controls 32px, dense text controls 24px floor", "styleLine": "STYLE.md Layout: dense text-control groups use the adopted 24px floor"}
+  ],
+  "unverified": [
+    "Every drawer and dialog was not opened one by one",
+    "slop-check renders a local build with no upstream data (Data 0/5); live data states were checked only by hand at 1440 (en) and 390 (en) on /, plus overflow and language checks on /atlas and /research",
+    "Live 390px first paint showed a blank dark map for roughly 8 to 10 seconds before tiles drew, with no loading card visible at that moment; likely the emulated browser's slow WebGL start, not confirmed on a real phone",
+    "Live screenshots at 320, 768, 1024 were not taken by hand; 320/768/1024 were reviewed from slop-check shots and covered by geometry-audit for the atlas lenses only",
+    "Live Indonesian rendering was reviewed from local shots only; live checks by hand were in English"
+  ],
+  "tools": {
+    "slopCheck": "verdict=passed S0=0 findings=0 suppressed=4 advisory=52 unverified=0",
+    "geometryAudit": "PASS against the live URL, 5 viewports x 11 lenses, no overlap, no sideways overflow, touch targets held"
+  }
+}
