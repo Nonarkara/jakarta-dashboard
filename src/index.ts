@@ -57,10 +57,10 @@ const WATERWAYS_PMTILES_R2_KEY = "buildings/jakarta-waterways.pmtiles"; // scrip
 
 const ATLAS_VERSION = "1.0.0";
 
-// The API's rate limit. 180 requests a minute per address is far above what
-// one reader makes (the atlas and the research page together ask for about a
-// dozen) and far below what a script needs to burn the account's daily
-// quota. The window is one minute.
+// The API's rate limit: 600 requests a minute per address (matches the
+// native binding in wrangler.toml). A page load makes 4-9 API calls and does
+// not poll, so 600 leaves room for a whole office behind one NAT refreshing
+// together, and still stops a script burning the account's daily quota.
 const API_RATE_LIMIT = 600;
 const API_RATE_WINDOW_SECONDS = 60;
 

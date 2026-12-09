@@ -113,10 +113,9 @@ export async function checkRateLimit(
       }
       return { allowed: true, retryAfter: 0, mode: "native", remaining: effectiveLimit };
     } catch {
-      // A fault in the limiter is not a fault in the publisher. If the
-      // limiter cannot answer, the request is served: an outage in the
-      // protection must not become an outage in the data.
-      return { allowed: true, retryAfter: 0, mode: "native", remaining: effectiveLimit };
+      // A fault in the limiter is not a fault in the publisher, so the request
+      // is not refused for it. It falls through to the per-isolate counter
+      // below instead of being waved through unmetered.
     }
   }
 

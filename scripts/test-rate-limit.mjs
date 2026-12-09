@@ -59,6 +59,11 @@ async function run(text, label) {
   };
   const served = await checkRateLimit(req('8.8.8.8'), { RATE_LIMITER: faulty }, opts);
   assert.equal(served.allowed, true, `${label}: a fault in the limiter does not block the data`);
+  // ...but it is not a free pass: the per-isolate counter takes over.
+  assert.equal(served.mode, 'isolate', `${label}: a faulty native limiter falls back to the isolate counter`);
+  for (let i = 0; i < 2; i += 1) await checkRateLimit(req('8.8.8.8'), { RATE_LIMITER: faulty }, opts);
+  const metered = await checkRateLimit(req('8.8.8.8'), { RATE_LIMITER: faulty }, opts);
+  assert.equal(metered.allowed, false, `${label}: with the native limiter down, a flood is still refused`);
 
   // The window frees up.
   const now = Date.now();
@@ -85,13 +90,11 @@ const MUTANTS = [
   ],
   [
     'a fault in the limiter blocks the data',
-    source.replace(
-      'return { allowed: true, retryAfter: 0, mode: "native", remaining: effectiveLimit };',
-      'return { allowed: false, retryAfter: 60, mode: "native", remaining: 0 };',
-    ).replace(
-      'return { allowed: true, retryAfter: 0, mode: "native", remaining: effectiveLimit };',
-      'return { allowed: false, retryAfter: 60, mode: "native", remaining: 0 };',
-    ),
+    source.replace('// below instead of being waved through unmetered.', '// x\n      return { allowed: false, retryAfter: 60, mode: "native", remaining: 0 };'),
+  ],
+  [
+    'a fault in the limiter waves requests through',
+    source.replace('// below instead of being waved through unmetered.', '// x\n      return { allowed: true, retryAfter: 0, mode: "native", remaining: effectiveLimit };'),
   ],
   [
     'the counter is never incremented',
