@@ -803,7 +803,9 @@ function aqiCategory(aqi: number): string {
 async function handleAirQuality(): Promise<Response> {
   const { points } = await loadAirPoints();
   const rows = points.filter(p => p.aqi != null).map(p => ({ ...p, category: aqiCategory(p.aqi) }));
-  if (!rows.length) return jsonResponse({ error: "air_quality_unavailable" }, { status: 503 });
+  if (!rows.length) return jsonResponse({ error: "air_quality_unavailable", source: "CAMS / Open-Meteo", tier: "model-estimate", checkedAt: new Date().toISOString() }, { status: 503 });
+  // A bare array on success: every row already carries its own provenance and
+  // observedAt, and two screens read this shape.
   return jsonResponse(rows, { headers: { "cache-control": "public, max-age=300" } });
 }
 

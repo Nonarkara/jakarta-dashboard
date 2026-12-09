@@ -42,7 +42,7 @@ try {
 
   // Air quality comes straight from Open-Meteo; invalid rows never become zero AQI.
   air = [null, { latitude: -6.12, longitude: 106.88, current_units: { us_aqi: 'USAQI' }, current: { time: stamp, us_aqi: null } }];
-  assert.equal((await request('/api/atlas/air-quality')).status, 503, 'invalid data never becomes zero AQI');
+  { const r = await request('/api/atlas/air-quality'); assert.equal(r.status, 503, 'invalid data never becomes zero AQI'); const b = await r.json(); assert.equal(b.source, 'CAMS / Open-Meteo', 'the outage names its source'); assert.ok(b.tier && b.checkedAt, 'the outage carries tier and age'); }
   air = [-6.18, -6.12, -6.17, -6.27, -6.23].map((lat, i) => ({ latitude: lat, longitude: [106.83, 106.88, 106.75, 106.81, 106.90][i],
     utc_offset_seconds: 0, current_units: { pm2_5: 'µg/m³', pm10: 'µg/m³', us_aqi: 'USAQI' }, current: { time: stamp, pm2_5: 20, pm10: 30, us_aqi: i === 1 ? 160 : 0 } }));
   let rows = await (await request('/api/atlas/air-quality')).json();
