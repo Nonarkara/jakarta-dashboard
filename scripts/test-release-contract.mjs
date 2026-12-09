@@ -25,6 +25,18 @@ try {
     for (const bbox of ['bad', '107,-6,106,-7', '106,,107,-6', '106,-7,107,100']) assert.equal((await request(path + '?bbox=' + bbox)).status, 400);
   }
   for (const query of ['lng=106.8oops&lat=-6.2', 'lng=&lat=', 'lng=106.8&lat=-6.2no']) assert.equal((await request('/api/atlas/at-this-point?' + query)).status, 400);
+  // Elevation: only a bounded, real PNG is relabelled image/png and cached.
+  {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+    const before = globalThis.fetch;
+    for (const [body, status] of [[png, 200], [new TextEncoder().encode('<html>error</html>'), 502], [new Uint8Array(2_000_001).fill(0x89), 502]]) {
+      globalThis.fetch = async (u) => (String(u).includes('elevation-tiles-prod') ? new Response(body) : before(u));
+      const r = await request('/api/ground-elevation?z=13&x=6527&y=4237');
+      assert.equal(r.status, status, 'elevation tile of ' + body.length + ' bytes');
+      if (status === 200) assert.equal(new Uint8Array(await r.arrayBuffer())[1], 0x50, 'the PNG bytes are served');
+    }
+    globalThis.fetch = before;
+  }
   const outside = await request('/api/atlas/at-this-point?lng=106.7&lat=10.78');
   assert.equal(outside.status, 400); assert.equal((await outside.json()).error, 'out_of_jakarta_bbox');
 

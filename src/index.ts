@@ -1098,6 +1098,9 @@ const ELEVATION_TILE = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/
 const ELEVATION_TTL_SECONDS = 604800; // 7 days
 const ELEVATION_MAX_RETRIES = 1;
 const ELEVATION_TIMEOUT_MS = 8000;
+// A Terrarium tile is a 256px PNG of a few hundred KB; anything larger is not one.
+const ELEVATION_MAX_BYTES = 2_000_000;
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 async function handleGroundElevation(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -1133,6 +1136,7 @@ async function handleGroundElevation(request: Request): Promise<Response> {
   // Fetch with retry, timeout, and explicit error handling
   let upstream: Response | null = null;
   let lastError: Error | null = null;
+  let bytes: ArrayBuffer | null = null;
 
   for (let attempt = 0; attempt <= ELEVATION_MAX_RETRIES; attempt++) {
     const controller = new AbortController();
@@ -1144,9 +1148,9 @@ async function handleGroundElevation(request: Request): Promise<Response> {
         headers: { accept: "image/png" },
         signal: controller.signal,
       });
+      // The timer stays armed through the body: a stalled body is a timeout too.
+      if (upstream.ok) { bytes = await upstream.arrayBuffer(); clearTimeout(timeoutId); break; }
       clearTimeout(timeoutId);
-
-      if (upstream.ok) break;
 
       // Retry on 5xx; fail fast on 4xx
       if (upstream.status >= 500 && attempt < ELEVATION_MAX_RETRIES) {
@@ -1164,8 +1168,12 @@ async function handleGroundElevation(request: Request): Promise<Response> {
     }
   }
 
-  if (!upstream || !upstream.ok) {
-    const status = upstream?.status ?? 502;
+  // Only a bounded, real PNG is relabelled image/png and cached for a year.
+  if (upstream?.ok && bytes && (bytes.byteLength > ELEVATION_MAX_BYTES || !PNG_SIGNATURE.every((b, i) => new Uint8Array(bytes!, 0, Math.min(8, bytes!.byteLength))[i] === b))) {
+    return jsonResponse({ error: "elevation tile unavailable", detail: "upstream body is not a bounded PNG" }, { status: 502, headers: { "retry-after": "60" } });
+  }
+  if (!upstream || !upstream.ok || !bytes) {
+    const status = upstream?.ok ? 502 : upstream?.status ?? 502;
     const retryAfter = status >= 500 ? 60 : undefined;
     return jsonResponse(
       { error: "elevation tile unavailable", detail: lastError?.message ?? `upstream ${status}` },
@@ -1175,7 +1183,7 @@ async function handleGroundElevation(request: Request): Promise<Response> {
 
   // Build immutable response with strong cache headers
   const etag = upstream.headers.get("etag") ?? `W/"${z}-${x}-${y}"`;
-  const tile = new Response(upstream.body, {
+  const tile = new Response(bytes, {
     status: 200,
     headers: {
       "content-type": "image/png",
