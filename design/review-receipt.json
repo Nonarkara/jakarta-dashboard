@@ -1,38 +1,41 @@
 {
-  "uiFingerprint": "c26b0846fbae8268285b22e5f14cea50c93f3396860e74b1e90bf854202415a1",
+  "uiFingerprint": "0b43837d63825deda69cfb80fe13d4b3cde40c61eaa9767d11248db5856f19f9",
   "auditor": "claude-sonnet-5.5",
-  "builder": "mavis",
-  "verdict": "PASS",
-  "url": "https://jakarta.nonarkara.org",
+  "builder": "claude-opus-5.5",
+  "verdict": "REVISE",
+  "url": "http://127.0.0.1:64764 (local build, live upstream data)",
   "build": "jakarta-atlas-20261207-1796646266-e58c2ff",
   "widths": [320, 390, 768, 1024, 1440],
   "langs": ["id", "en"],
   "date": "2026-12-09",
   "findings": [
-    {"status": "known, scheduled", "id": "F1", "route": "/ @1440", "note": "right panel section#alerts-panel and left section.panel.observations flagged SP-14 (inner scrollers taller than half viewport); live English render at 1440 showed the right panel populated, so the empty-half evidence only reproduced in the local no-data render"},
-    {"status": "known, scheduled", "id": "F2/F3/F14", "route": "/", "note": "local no-data render shows panels reading 'Data tidak tersedia atau tidak lolos pemeriksaan.' with 'Data 0/5'; live shows 'Data 5/5'. Heading wraps 'Model kualitas udara' / 'Rincian prakiraan' in the 220px panel at 1440"},
-    {"status": "known, scheduled", "id": "F4", "route": "/ and /atlas", "selector": "lens tab strip", "note": "strip clipped at right edge at every width (e.g. 'Hujan · 24 jam k' at 1440 on /)"},
-    {"status": "known, scheduled", "id": "F8", "route": "/atlas @390", "selector": "select (language)", "note": "native select 25px tall in masthead, versus compact EN button on /"},
-    {"status": "known, scheduled", "id": "F10", "route": "/atlas @390", "selector": "floating map controls", "note": "Pantauan kota / Riset & metode / Data dan sumber plus Lapisan form three clusters over the map on load"},
-    {"status": "known, scheduled", "id": "F11", "route": "/research @390", "note": "links measure 16-20px high (contents and source links); live measurement 10 elements under 24px"},
-    {"status": "known, scheduled", "id": "F12", "route": "all", "note": "CENSUS distinctTypeSizes 8 on /, 10 on /atlas, 5 on /research at 390"},
-    {"status": "advisory, not a finding", "id": "MSH-02", "selector": "button#language-toggle", "measurement": "wRatio 2.08, hRatio 2.0 (under the 2.5x limit)"},
-    {"status": "advisory, not a finding", "id": "MSH-02", "selector": "a.atlas-research-link:nth-child(2)", "measurement": "wRatio 1.18, hRatio 1.88"}
+    {"status": "open", "severity": "S1", "id": "U1-acceptance", "pattern": "SP-14", "route": "/ @1440", "selector": "section#alerts-panel; section.panel.observations", "note": "U1 acceptance not met on live data. alerts-panel scrollHeight 1734-1749 in clientHeight 846 (2.05x, about 900px of inner scroll); observations 1059-1076 in 846. slop-check still lists both panels under SP-14 at 1440, and the plan's accept line says it must no longer list section.panel.observations. The earthquake card top sits at y=940, below the 900px first screen, and the official ISPU reference (622px) sits under it, while the model AQI rows (154-198 US AQI) stay on the first screen. Cause: the BMKG bulletin feed-body is 665px of unbroken text. The commit's 1070/1134 figures only hold for the no-data render. Shots: shots/home-1440-en.png, shots/right-bottom-id.png"},
+    {"status": "open", "severity": "S1", "id": "U4-duplicate-target", "pattern": "MSH-07 scattered / duplicate control", "route": "/ @1440 and 1024", "selector": "header a[href=\"/research\"] (\"Research & method ↗\") and iframe a.atlas-research-link[href=\"/research\"] (\"Research & method\")", "note": "Same label, same target, both visible in one first screen (shots/home-1440-en.png: masthead right of Warnings, and map top right). U4 accept line: no control pair opens the same target. The commit unified the name instead of removing one."},
+    {"status": "open", "severity": "S2", "id": "U4-atlas-controls", "route": "/atlas @390 and 1440", "selector": "#atlas-menu a[href=\"/research\"] (\"How it is built\"), #atlas-menu a[href=\"#atlas-areas\"] (\"Quick jump\"), #atlas-menu a[href=\"#atlas-data\"] (\"Data & sources\")", "note": "The Controls menu repeats three targets that the map already shows as controls (a.atlas-research-link, the Quick jump summary, the Data & sources summary), with identical labels for two of them. Visible together at 390 with the menu open (shots/atl-390-sum0.png)."},
+    {"status": "open", "severity": "S2", "id": "U4-label", "route": "/", "selector": "#official-dialog (masthead button \"Data publik\")", "note": "The button is now named Data publik / Public data, the dialog toolbar says the same, but its first heading is \"Cara sistem ini dibuat\" / \"How this system is made\" (12.9k characters of method text), which overlaps /research (h1 \"Cara atlas ini dibuat\"). The label no longer names the content. Also /research eyebrow reads \"Riset · metode\" while the links read \"Riset & metode\"."},
+    {"status": "open", "severity": "S2", "id": "wrap-quickjump", "pattern": "MSH accidental wrapping", "route": "/ @320", "selector": "iframe summary.atlas-panel-summary (\"Lompat cepat 12 tempat +\")", "note": "The + drops to its own line and the box doubles in height (shots/home-320-id.png, bottom-left, about y=560-620). Not introduced by this diff; not on the earlier receipt."},
+    {"status": "advisory, not a finding", "id": "MSH-02", "selector": ".lens-scroll button (span>button:nth-child(2))", "measurement": "24x24 box around one glyph, wRatio 6.62, hRatio 1.41; tabindex -1 by plan; bar height unchanged at 26px at all five widths"},
+    {"status": "known, scheduled", "id": "F8", "route": "/atlas @390 and 320", "selector": "select in masthead", "note": "native select \"English\" still in the atlas masthead (U5)"},
+    {"status": "known, scheduled", "id": "F10", "route": "/atlas @320 and 390", "selector": "floating map controls", "note": "Layers / City watch / Research & method / Data & sources wrap into two rows over the map (U-later)"},
+    {"status": "known, scheduled", "id": "F11", "route": "/research all widths", "selector": "a (source links, \"Buka di peta\")", "note": "links 19-20px high, under the 24px floor; slop-check AX-02 at 768 (hit area 44, permitted by O16)"}
   ],
   "keptOnPurpose": [
-    {"item": "dashboard map share 58% at 1440 (live checker reports it suppressed)", "styleLine": "STYLE.md Allow: rule dashboard-map-share in jakarta-design.css"},
-    {"item": "research first screen as composed two-column index with reserved live-field frame", "styleLine": "STYLE.md Allow: rule research-figures in research.html"},
-    {"item": "map controls 44px, lens-panel controls 32px, dense text controls 24px floor", "styleLine": "STYLE.md Layout: dense text-control groups use the adopted 24px floor"}
+    {"item": "dashboard map share 58% at 1440 (checker suppresses MP-01)", "styleLine": "STYLE.md Allow: rule dashboard-map-share in jakarta-design.css"},
+    {"item": "research first screen as a composed two-column index (MSH-03 suppressed at 390, 1024, 1440)", "styleLine": "STYLE.md Allow: rule research-figures in research.html"},
+    {"item": "lens-scroll cue 24px, lens strip controls 30px, map controls 44px", "styleLine": "STYLE.md Layout: Dense text-control groups use the adopted24px floor, lens-panel controls32px, map zoom/rotate44px"}
   ],
   "unverified": [
-    "Every drawer and dialog was not opened one by one",
-    "slop-check renders a local build with no upstream data (Data 0/5); live data states were checked only by hand at 1440 (en) and 390 (en) on /, plus overflow and language checks on /atlas and /research",
-    "Live 390px first paint showed a blank dark map for roughly 8 to 10 seconds before tiles drew, with no loading card visible at that moment; likely the emulated browser's slow WebGL start, not confirmed on a real phone",
-    "Live screenshots at 320, 768, 1024 were not taken by hand; 320/768/1024 were reviewed from slop-check shots and covered by geometry-audit for the atlas lenses only",
-    "Live Indonesian rendering was reviewed from local shots only; live checks by hand were in English"
+    "Not rendered on a real phone or the iOS simulator; widths were emulated desktop Chrome viewports",
+    "Live production URL not rendered: only this local build with live upstream data (the BMKG bulletin length that drives finding U1 changes by the hour)",
+    "slop-check ran against the local build and reported no upstream data in some panels; the hand renders had live data (Data 5/5)",
+    "Dialogs opened one by one on / at 1440 only (nine masthead dialogs); at 390 only the atlas drawers (Controls, Explore evidence, Layers, Quick jump, City watch, Data & sources) were opened. Dashboard dialogs at 390 not opened",
+    "Keyboard order and screen-reader output for the lens-scroll buttons not tested beyond reading tabindex=-1 in the source",
+    "Dark and high-contrast themes not rendered; only the default light theme",
+    "Research page in English checked by script for language, h1 and overflow at five widths; screenshots viewed only for Indonesian at 390 and 1440"
   ],
   "tools": {
-    "slopCheck": "verdict=passed S0=0 findings=0 suppressed=4 advisory=52 unverified=0",
-    "geometryAudit": "PASS against the live URL, 5 viewports x 11 lenses, no overlap, no sideways overflow, touch targets held"
+    "slopCheck": "verdict=passed S0=0 findings=0 suppressed=4 advisory=57 unverified=0 (local build)",
+    "geometryAudit": "PASS against http://127.0.0.1:64764: 5 viewports x 11 lenses, no overlap, no sideways overflow, touch targets held",
+    "playwright": "own scripts in the audit scratchpad: 30 renders (3 routes x 5 widths x 2 languages), no sideways overflow in any; lens strip deep link ?lens=haze at 320, 390, 1440 (id and en): active tab inside the strip, back hidden at start, next hidden at end, nothing covered"
   }
 }
