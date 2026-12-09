@@ -84,8 +84,12 @@ async function alerts(lang){
    if(u.origin!=='https://www.bmkg.go.id'||!new RegExp('^/alerts/nowcast/'+lang+'/[a-zA-Z0-9_-]+\\.xml$').test(u.pathname))return {available:false,alerts:[]};
    const d=await provider(u.href,180,true);return {available:d.available,alerts:d.available?normalizeCap(d.body,u.href):[]};
   }));
-  const available=!!fresh(publishedAt,3*3600000)&&results.every(r=>r.available);
-  return json({available,alerts:results.flatMap(r=>r.alerts),publishedAt,scope:'DKI Jakarta, Jawa Barat, Banten',source:'BMKG',sourceUrl,tier:'official-warning',fetchedAt:p.fetchedAt,error:available?null:'Stale bulletin or incomplete alert details'},available?200:503);
+  const isFresh=!!fresh(publishedAt,3*3600000),missing=results.filter(r=>!r.available).length,found=results.flatMap(r=>r.alerts);
+  const available=isFresh&&missing===0;
+  // One unreadable detail must not hide the warnings that were read: a fresh
+  // bulletin with at least one warning is a 200 that says how many are missing.
+  const status=available||(isFresh&&found.length)?200:503;
+  return json({available,alerts:found,missing,publishedAt,scope:'DKI Jakarta, Jawa Barat, Banten',source:'BMKG',sourceUrl,tier:'official-warning',fetchedAt:p.fetchedAt,error:available?null:isFresh?missing+' of '+results.length+' alert details unreadable':'Stale bulletin or incomplete alert details'},status);
 }
 export function normalizeQuake(body){
   const d=body?.Infogempa?.gempa;if(!d)return null;

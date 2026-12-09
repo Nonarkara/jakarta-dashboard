@@ -17,6 +17,14 @@ globalThis.caches={default:{match:async()=>null,put:async()=>{}}};
 try {
  globalThis.fetch=async()=>new Response('<rss><channel><lastBuildDate>'+new Date().toUTCString()+'</lastBuildDate></channel></rss>');
  let r=await handleJakarta(new Request('https://test/api/jakarta/alerts'));assert.equal(r.status,200);assert.equal((await r.json()).alerts.length,0,'valid empty bulletin distinct from failure');
+ // One unreadable warning detail must not hide the one that was read.
+ {
+  const item=(f)=>'<item><title>Hujan di Jakarta</title><link>https://www.bmkg.go.id/alerts/nowcast/id/'+f+'.xml</link></item>';
+  const capXml='<alert><identifier>ok</identifier><status>Actual</status><msgType>Alert</msgType><sent>'+now+'</sent><info><effective>'+now+'</effective><expires>'+future+'</expires><headline>Jakarta</headline><area><polygon>-6.2,106.8 -6.3,106.9 -6.1,106.9</polygon></area></info></alert>';
+  globalThis.fetch=async(u)=>{u=String(u);if(u.endsWith('/ok_a.xml'))return new Response(capXml);if(u.endsWith('/bad_b.xml'))return new Response('gone',{status:404});return new Response('<rss><channel><lastBuildDate>'+new Date().toUTCString()+'</lastBuildDate>'+item('ok_a')+item('bad_b')+'</channel></rss>');};
+  const pr=await handleJakarta(new Request('https://test/api/jakarta/alerts?lang=id')),pd=await pr.json();
+  assert.equal(pr.status,200,'a fresh bulletin with a readable warning is served');assert.equal(pd.alerts.length,1,'the readable warning survives');assert.equal(pd.missing,1);assert.equal(pd.available,false,'still honest that it is incomplete');
+ }
  globalThis.fetch=async()=>new Response('forbidden',{status:403});r=await handleJakarta(new Request('https://test/api/jakarta/alerts'));assert.equal(r.status,503);assert.equal((await r.json()).available,false);
  globalThis.fetch=async()=>Response.json({result:{type:'FeatureCollection',features:[]}});r=await handleJakarta(new Request('https://test/api/jakarta/flood-reports'));let d=await r.json();assert.equal(d.state,'no-reports-returned');assert.equal(d.reportCount,0);
  globalThis.fetch=async()=>Response.json({error:'upstream failure'});r=await handleJakarta(new Request('https://test/api/jakarta/flood-reports'));d=await r.json();assert.equal(d.reportCount,null);assert.equal(r.status,503);
