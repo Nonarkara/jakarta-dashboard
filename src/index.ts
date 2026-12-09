@@ -430,6 +430,28 @@ const WIND_SAMPLE_POINTS = [
   { lat: -6.33, lng: 106.77 }, { lat: -6.33, lng: 106.87 },
 ];
 const WIND_FIELD_MAX_CELLS = 12;
+// Read a response body but stop at maxBytes, instead of reading everything
+// and measuring afterwards: a huge or endless body is never held in memory.
+async function boundedBytes(response: Response, maxBytes: number): Promise<Uint8Array> {
+  if (Number(response.headers.get("content-length")) > maxBytes) throw new Error("body oversized");
+  if (!response.body) return new Uint8Array(0);
+  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const c = await reader.read();
+      if (c.done) break;
+      size += c.value.byteLength;
+      if (size > maxBytes) throw new Error("body oversized");
+      chunks.push(c.value);
+    }
+  } catch (e) { await reader.cancel().catch(() => {}); throw e; }
+  const out = new Uint8Array(size); let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.byteLength; }
+  return out;
+}
+// Environment feeds (forecast, air, wind, pressure, FIRMS, GIBS) are well under this.
+const PROVIDER_MAX_BYTES = 8_000_000;
 async function fetchEnvironmentProvider(url: string, format: "json" | "text", ttl: number, timeoutMs?: number): Promise<{ body: any; fetchedAt: string } | null> {
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(url);
@@ -442,7 +464,8 @@ async function fetchEnvironmentProvider(url: string, format: "json" | "text", tt
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs ?? (format === "text" ? 30000 : 20000)) });
       if (!response.ok) { console.warn("provider refused", new URL(url).host, response.status); return null; }
-      const data = { body: format === "json" ? await response.json() : await response.text(), fetchedAt: new Date().toISOString() };
+      const text = new TextDecoder().decode(await boundedBytes(response, PROVIDER_MAX_BYTES));
+      const data = { body: format === "json" ? JSON.parse(text) : text, fetchedAt: new Date().toISOString() };
       try { await cache.put(key, Response.json(data, { headers: { "cache-control": `public, max-age=${ttl}` } })); } catch {}
       return data;
     } catch (error) {
@@ -1150,7 +1173,7 @@ async function handleGroundElevation(request: Request): Promise<Response> {
   // Fetch with retry, timeout, and explicit error handling
   let upstream: Response | null = null;
   let lastError: Error | null = null;
-  let bytes: ArrayBuffer | null = null;
+  let bytes: Uint8Array | null = null;
 
   for (let attempt = 0; attempt <= ELEVATION_MAX_RETRIES; attempt++) {
     const controller = new AbortController();
@@ -1163,7 +1186,7 @@ async function handleGroundElevation(request: Request): Promise<Response> {
         signal: controller.signal,
       });
       // The timer stays armed through the body: a stalled body is a timeout too.
-      if (upstream.ok) { bytes = await upstream.arrayBuffer(); clearTimeout(timeoutId); break; }
+      if (upstream.ok) { bytes = await boundedBytes(upstream, ELEVATION_MAX_BYTES); clearTimeout(timeoutId); break; }
       clearTimeout(timeoutId);
 
       // Retry on 5xx; fail fast on 4xx
@@ -1183,7 +1206,8 @@ async function handleGroundElevation(request: Request): Promise<Response> {
   }
 
   // Only a bounded, real PNG is relabelled image/png and cached for a year.
-  if (upstream?.ok && bytes && (bytes.byteLength > ELEVATION_MAX_BYTES || !PNG_SIGNATURE.every((b, i) => new Uint8Array(bytes!, 0, Math.min(8, bytes!.byteLength))[i] === b))) {
+  // An oversized body never gets here: boundedBytes stops reading and the attempt fails.
+  if (upstream?.ok && bytes && !PNG_SIGNATURE.every((b, i) => bytes![i] === b)) {
     return jsonResponse({ error: "elevation tile unavailable", detail: "upstream body is not a bounded PNG" }, { status: 502, headers: { "retry-after": "60" } });
   }
   if (!upstream || !upstream.ok || !bytes) {
@@ -1197,7 +1221,7 @@ async function handleGroundElevation(request: Request): Promise<Response> {
 
   // Build immutable response with strong cache headers
   const etag = upstream.headers.get("etag") ?? `W/"${z}-${x}-${y}"`;
-  const tile = new Response(bytes, {
+  const tile = new Response(bytes as unknown as BodyInit, {
     status: 200,
     headers: {
       "content-type": "image/png",

@@ -10,7 +10,9 @@ export function utc(value) {
   return Number.isFinite(time)?new Date(time).toISOString():null;
 }
 const fresh = (stamp,age) => stamp && Date.now()-Date.parse(stamp)<=age && Date.parse(stamp)<=Date.now()+300000;
-function json(body,status=200){return Response.json(body,{status,headers:{'cache-control':status===200?'public, max-age=120':'no-store','access-control-allow-origin':'*'}});}
+// A 200 that admits it is incomplete (available:false) is not cached: the
+// missing part should be retried on the next request, not two minutes later.
+function json(body,status=200){return Response.json(body,{status,headers:{'cache-control':status===200&&body?.available!==false?'public, max-age=120':'no-store','access-control-allow-origin':'*'}});}
 
 // Minimal single-flight cache (inline, no relative import).
 const inFlight = new Map();

@@ -1400,7 +1400,7 @@ function renderEnvironmentEvidence(product) {
   if (!product) { evidence.innerHTML = ''; legend.innerHTML = ''; return; }
   const pairs = [['Source', product.source], ['Tier', product.tier], ['Observation date (UTC)', product.date || 'unknown'], ['Retrieved (WIB)', formatLocal(product.fetchedAt)], ['Resolution', product.resolution], ['Units', product.units], ['Time support', product.timePrecision || 'unknown']];
   if (product.windowDays) pairs.push(['Days in composite', product.windowDays]);
-  evidence.innerHTML = '<dl class="atlas-environment-evidence">' + pairs.map(p => '<dt>' + escapeHtml(p[0]) + '</dt><dd>' + escapeHtml(p[1]) + '</dd>').join('') + '</dl><p><a href="' + escapeHtml(safeHref(product.sourceUrl)) + '" target="_blank" rel="noopener">Source documentation</a></p>';
+  evidence.innerHTML = '<dl class="atlas-environment-evidence">' + pairs.map(p => '<dt>' + escapeHtml(p[0]) + '</dt><dd>' + escapeHtml(p[1]) + '</dd>').join('') + '</dl><p>' + (safeHref(product.sourceUrl) ? '<a href="' + escapeHtml(safeHref(product.sourceUrl)) + '" target="_blank" rel="noopener">Source documentation</a>' : 'Source documentation: link unavailable') + '</p>';
   const notes = {
     'himawari': 'Himawari infrared observes cloud-top temperature, not measured rain. Cold clouds can support storm monitoring; use radar or IMERG to inspect rainfall.',
     'surface-water': 'Clouds, vegetation and buildings can hide water. The 3-day MODIS product has 250 m pixels; it does not measure depth or establish road safety. Blank pixels are not an all-clear.',
@@ -1418,7 +1418,7 @@ function renderEnvironmentEvidence(product) {
   legend.innerHTML = '<p>' + escapeHtml(notes[product.id]) + '</p>' + (product.id === 'surface-water'
     ? '<ul class="atlas-environment-legend">' + categories.map(p => '<li><i aria-hidden="true" style="background:' + p[1] + '"></i>' + escapeHtml(p[0]) + '</li>').join('') + '</ul>'
     : product.id === 'radar' ? '<p>Radar reflectivity (dBZ), RainViewer Universal Blue. No echo and no coverage are different.</p><ul class="atlas-environment-legend">' + [['15 dBZ', '#88ddee'], ['25 dBZ', '#0077aa'], ['35 dBZ', '#ffee00'], ['45 dBZ', '#ff4400'], ['55 dBZ', '#ffaaff']].map(p => '<li><i aria-hidden="true" style="background:' + p[1] + '"></i>' + p[0] + '</li>').join('') + '</ul><p><a href="https://www.rainviewer.com/api/color-schemes.html" target="_blank" rel="noopener">Provider legend</a></p>'
-    : !product.legendUrl ? '' : '<p><a target="_blank" rel="noopener" href="' + escapeHtml(safeHref(product.legendUrl)) + '">Provider legend</a></p>');
+    : !safeHref(product.legendUrl) ? '' : '<p><a target="_blank" rel="noopener" href="' + escapeHtml(safeHref(product.legendUrl)) + '">Provider legend</a></p>');
 }
 function renderSatelliteDates(product) {
   if (!product || product.id === 'radar') return;
@@ -2759,7 +2759,7 @@ function renderWaterScenario() {
   body.append(lensNoteLine(station.name+' · '+station.siaga.map(b=>'SIAGA '+b.level+' '+b.original).join(' · ')));
   body.append(lensNoteLine(lensText('Gauge rise is a user assumption, independent of the moving marker. Heights cannot be transferred between station datums. No measured water speed, discharge, terrain, tide or pump capacity is available to this scenario.', 'Kenaikan pos adalah asumsi pengguna, terpisah dari titik bergerak. Tinggi tidak dapat dipindahkan antar-datum pos. Skenario ini tidak memiliki kecepatan air terukur, debit, medan, pasut atau kapasitas pompa.')));
   const source=lensSource(lensText('Jakarta Satu station coordinates / thresholds · retrieved ', 'Koordinat / ambang pos Jakarta Satu · diambil ')+formatLocal(waterScenario.stationRetrievedAt)+(waterRouteAssets?lensText(' · OSM river geometry · ODbL, retrieved ',' · geometri sungai OSM · ODbL, diambil ')+formatLocal(waterRouteAssets.route.retrievedAt):''));
-  const link=document.createElement('a');link.href=waterScenario.sourceUrl;link.target='_blank';link.rel='noopener';link.textContent=lensText('BPBD 2021 timing reference ↗ (PDF currently blocked)', 'Referensi waktu BPBD 2021 ↗ (PDF saat ini diblokir)');source.append(document.createElement('br'),link);body.append(source);updateWaterScenario();
+  const link=document.createElement('a');if(safeHref(waterScenario.sourceUrl))link.href=safeHref(waterScenario.sourceUrl);link.target='_blank';link.rel='noopener';link.textContent=lensText('BPBD 2021 timing reference ↗ (PDF currently blocked)', 'Referensi waktu BPBD 2021 ↗ (PDF saat ini diblokir)');source.append(document.createElement('br'),link);body.append(source);updateWaterScenario();
 }
 window.addEventListener('atlas:theme',()=>{for(const id of ['water-scenario-route','water-scenario-front','water-scenario-stations'])if(mapInstance?.getLayer(id))mapInstance.setPaintProperty(id,id==='water-scenario-route'?'line-color':'circle-color',id==='water-scenario-stations'?mapTheme().accent:mapTheme().water);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopWaterPlayback();if(activeLens==='arrival')renderWaterScenario();}});

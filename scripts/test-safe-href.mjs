@@ -25,4 +25,12 @@ for (const f of ['dashboard.js', 'flood-data.js', 'official-data.js', 'app.js'])
     assert.ok(ok, `${f}: href built from ${expr} without safeHref`);
   }
 }
+// DOM assignments from data go through the same check (app.js waterScenario,
+// polder-budget.js publisher URLs).
+assert.match(read('app.js'), /if\(safeHref\(waterScenario\.sourceUrl\)\)link\.href=safeHref\(waterScenario\.sourceUrl\)/, 'waterScenario link is checked');
+assert.match(read('polder-budget.js'), /const ok=typeof url==='string'&&\(\/\^https\?/, 'polder-budget links are checked');
+// A rejected URL renders text, never href="" (a live link to this page).
+assert.doesNotMatch(read('app.js'), /<a href="' \+ escapeHtml\(safeHref\(product\.sourceUrl\)\) \+ '"[^']*'\) \+ '/, 'no unconditional source anchor');
+assert.match(read('app.js'), /safeHref\(product\.sourceUrl\) \? '<a href=/, 'source anchor only when the URL passes');
+assert.match(read('app.js'), /!safeHref\(product\.legendUrl\) \? '' :/, 'legend anchor only when the URL passes');
 console.log('PASS every data-built link is http(s) only');

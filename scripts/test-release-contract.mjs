@@ -30,7 +30,7 @@ try {
   {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
     const before = globalThis.fetch;
-    for (const [body, status] of [[png, 200], [new TextEncoder().encode('<html>error</html>'), 502], [new Uint8Array(2_000_001).fill(0x89), 502]]) {
+    for (const [body, status] of [[png, 200], [new TextEncoder().encode('<html>error</html>'), 502], [(() => { const big = new Uint8Array(2_000_001); big.set(png); return big; })(), 502]]) {
       globalThis.fetch = async (u) => (String(u).includes('elevation-tiles-prod') ? new Response(body) : before(u));
       const r = await request('/api/ground-elevation?z=13&x=6527&y=4237');
       assert.equal(r.status, status, 'elevation tile of ' + body.length + ' bytes');

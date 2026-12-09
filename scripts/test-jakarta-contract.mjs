@@ -23,7 +23,7 @@ try {
   const capXml='<alert><identifier>ok</identifier><status>Actual</status><msgType>Alert</msgType><sent>'+now+'</sent><info><effective>'+now+'</effective><expires>'+future+'</expires><headline>Jakarta</headline><area><polygon>-6.2,106.8 -6.3,106.9 -6.1,106.9</polygon></area></info></alert>';
   globalThis.fetch=async(u)=>{u=String(u);if(u.endsWith('/ok_a.xml'))return new Response(capXml);if(u.endsWith('/bad_b.xml'))return new Response('gone',{status:404});return new Response('<rss><channel><lastBuildDate>'+new Date().toUTCString()+'</lastBuildDate>'+item('ok_a')+item('bad_b')+'</channel></rss>');};
   const pr=await handleJakarta(new Request('https://test/api/jakarta/alerts?lang=id')),pd=await pr.json();
-  assert.equal(pr.status,200,'a fresh bulletin with a readable warning is served');assert.equal(pd.alerts.length,1,'the readable warning survives');assert.equal(pd.missing,1);assert.equal(pd.available,false,'still honest that it is incomplete');
+  assert.equal(pr.status,200,'a fresh bulletin with a readable warning is served');assert.equal(pd.alerts.length,1,'the readable warning survives');assert.equal(pd.missing,1);assert.equal(pd.available,false,'still honest that it is incomplete');assert.equal(pr.headers.get('cache-control'),'no-store','an incomplete answer is not cached');
  }
  // An oversized body is refused while streaming, without a declared length.
  {
