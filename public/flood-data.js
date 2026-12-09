@@ -5,7 +5,7 @@
 // and date, and missing live feeds stay explicit states with official links.
 let floodObservation=null, floodDesk=null, floodDeskLoad=null, riskLayer=null, riskLayerLoad=null;
 const SITU_CONDITIONS={'PENDANGKALAN':['Pendangkalan','Silted'],'PENCEMARAN DAN PENDANGKALAN':['Pencemaran dan pendangkalan','Polluted and silted'],'TELAH MENJADI DARATAN':['Telah menjadi daratan','Became dry land'],'MENGERING DAN MENJADI DARATAN':['Mengering dan menjadi daratan','Dried and became land']};
-const floodLink=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(label)+' ↗</a>';
+const floodLink=(url,label)=>safeHref(url)?'<a href="'+esc(safeHref(url))+'" target="_blank" rel="noopener">'+esc(label)+' ↗</a>':esc(label);
 const siagaLabel=s=>({1:['SIAGA 1','ALERT 1'],2:['SIAGA 2','ALERT 2'],3:['SIAGA 3','ALERT 3'],4:['SIAGA 4','ALERT 4']}[s.level]?.[lang==='id'?0:1]||('SIAGA '+s.level));
 function loadFloodDesk(){
  if(floodDeskLoad)return floodDeskLoad;
