@@ -79,6 +79,7 @@ ${has('void') ? '<div class="void"></div>' : ''}
 ${has('overflow') ? '<div class="wide">wide box forces overflow</div>' : ''}
 <section id="a"><h1>Alpha</h1><p>${words('alpha', 220)}</p></section>
 <section id="b"><h1>${has('dupe') ? 'Alpha' : 'Beta'}</h1><p>${has('dupe') ? words('alpha', 220) : words('beta', 220)}</p></section>
+${has('shortLabel') ? `<section id="d"><h2>${words('alpha', 220).split(' ').slice(0, 3).join(' ')}</h2></section>` : ''}
 ${has('hiddenDupe') ? `<dialog><section id="c"><h1>Alpha</h1><p>${words('alpha', 220)}</p></section></dialog>` : ''}
 </main>
 </body>
@@ -188,6 +189,13 @@ for (const [defect, expected] of Object.entries(DEFECTS)) {
 const hidden = runFixture('hidden-dupe', new Set(['hiddenDupe']));
 assert.deepEqual(hidden.packet.findings, [],
   `a closed dialog repeating visible text must raise nothing, raised: ${hidden.packet.findings.map((f) => `${f.pattern} ${JSON.stringify(f.evidence)}`).join('; ')}`);
+
+// 2c. A short label is not a duplicate: a two-word section whose words also
+//     appear in a long section must raise nothing (Dec 2026, "Pantauan kota").
+const label = runFixture('short-label', new Set(['shortLabel']));
+const labelDupes = label.packet.findings.filter((f) => f.pattern === 'SP-03');
+assert.deepEqual(labelDupes, [],
+  `a short label section must raise no SP-03, raised: ${labelDupes.map((f) => `${f.pattern} ${JSON.stringify(f.evidence)}`).join('; ')}`);
 
 rmSync(TMP, { recursive: true, force: true });
 console.log(`PASS slop-check fixture: a clean page raises nothing, and each of ${Object.keys(DEFECTS).length} defects raises its own pattern and no other`);
