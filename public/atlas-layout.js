@@ -62,6 +62,9 @@
   researchLink.className = 'atlas-research-link';
   researchLink.href = '/research';
   researchLink.textContent = 'Research & method';
+  // Embedded, the dashboard masthead (and its phone Menu) already links the
+  // research page; a second door on the map would open the same page twice.
+  researchLink.hidden = embedded;
   tools.append(researchLink, drawer);
   document.querySelector('.atlas-map-wrap').append(tools);
   const context = document.createElement('div');

@@ -102,11 +102,16 @@ function renderIspu(){
   return '<div class="reading"><div class="reading-top"><strong>'+esc(s.code+' · '+s.name)+'</strong><strong>'+num(s.latest.meanDailyMax,1)+' ISPU</strong></div><p>'+t('rata-rata maks harian','daily-max mean')+' '+esc(s.latest.period)+' · '+t('terburuk','worst')+': '+num(w.ispu)+' ('+esc(w.date)+' · '+esc(lang==='id'?kat(w.kategori)[0]:kat(w.kategori)[1])+(w.criticalPollutant?', '+esc(w.criticalPollutant):'')+')</p>'+evidence('Satu Data Jakarta / DLH DKI',t('referensi pemantauan resmi','official monitoring reference'),d.retrievedAt,t('diperiksa','checked'))+'</div>';
  }).join('')+'<p class="note">'+t('Pengukuran SPKU resmi yang diterbitkan dalam batch bulanan; batch terakhir bertanggal','Official SPKU measurements published in monthly batches; the latest batch is dated')+' '+esc(d.observedAt.latestPeriod)+'. '+t('Bukan umpan langsung; hari tanpa data tidak diisi.','Not a live feed; no-data days are never filled in.')+'</p>';
 }
+// A BMKG bulletin can list every affected kelurahan: 665px of unbroken text
+// pushed the earthquake card and the ISPU reference off the first screen. The
+// full text stays in the page (and is read in full by screen readers); four
+// lines show until the reader asks for the rest.
+function warningText(a){const d=String(a.description||'');if(!d.trim())return '';return '<p class="warning-text">'+esc(d)+'</p>'+(d.length>240?'<button type="button" class="warning-more" aria-expanded="false">'+t('Baca lengkap','Read in full')+'</button>':'');}
 function renderAlerts(){
  const d=alertsData;
  if(!d){$('alerts').innerHTML=unavailable(alertsUrl());return;}
  const active=activeWarnings(d,Date.now());
- $('alerts').innerHTML=(!d.available?unavailable(alertsUrl()):'')+(active.length?active.map(a=>'<article class="warning"><h3>'+esc(a.headline)+'</h3><p>'+esc(a.description)+'</p><p>'+esc(a.instruction)+'</p><p class="meta">'+esc([a.severity,a.urgency,a.certainty].filter(Boolean).map(v=>window.CivicLanguage.alert(v,lang)).join(' · '))+'<br>'+t('Berakhir','Expires')+': '+esc(date(a.expires))+'</p><a href="'+esc(a.sourceUrl)+'" target="_blank" rel="noopener">BMKG CAP ↗</a><button class="alert-map" data-alert="'+esc(a.id)+'">'+t('Lihat wilayah','Show affected area')+'</button></article>').join(''):d.available?'<p>'+t('Tidak ada peringatan aktif yang dikembalikan untuk DKI, Jawa Barat dan Banten.','No active warnings returned for DKI, West Java and Banten.')+'</p>':'')+evidence('BMKG',t('buletin resmi','official bulletin'),d.publishedAt,t('Buletin','Bulletin'))+'<a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener">'+t('Periksa BMKG ↗','Check BMKG ↗')+'</a>';
+ $('alerts').innerHTML=(!d.available?unavailable(alertsUrl()):'')+(active.length?active.map(a=>'<article class="warning"><h3>'+esc(a.headline)+'</h3>'+warningText(a)+(String(a.instruction||'').trim()?'<p>'+esc(a.instruction)+'</p>':'')+'<p class="meta">'+esc([a.severity,a.urgency,a.certainty].filter(Boolean).map(v=>window.CivicLanguage.alert(v,lang)).join(' · '))+'<br>'+t('Berakhir','Expires')+': '+esc(date(a.expires))+'</p><a href="'+esc(a.sourceUrl)+'" target="_blank" rel="noopener">BMKG CAP ↗</a><button class="alert-map" data-alert="'+esc(a.id)+'">'+t('Lihat wilayah','Show affected area')+'</button></article>').join(''):d.available?'<p>'+t('Tidak ada peringatan aktif yang dikembalikan untuk DKI, Jawa Barat dan Banten.','No active warnings returned for DKI, West Java and Banten.')+'</p>':'')+evidence('BMKG',t('buletin resmi','official bulletin'),d.publishedAt,t('Buletin','Bulletin'))+'<a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener">'+t('Periksa BMKG ↗','Check BMKG ↗')+'</a>';
 }
 function renderFlood(){
  const d=floodData;
@@ -341,6 +346,7 @@ function scheduleClockTick(){
 scheduleClockTick();
 setInterval(refreshTemporalStatus,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clockZones();refreshTemporalStatus();if(!sourceChecking&&(sourceCheckedAt===null||Date.now()-sourceCheckedAt>=5*60000))void refresh();}});
+document.addEventListener('click',event=>{const more=event.target.closest('.warning-more');if(more){const open=more.closest('.warning').classList.toggle('open');more.setAttribute('aria-expanded',String(open));more.textContent=open?t('Ringkas','Show less'):t('Baca lengkap','Read in full');return;}});
 document.addEventListener('click',event=>{if(event.target.closest('[data-language-switch]')){document.querySelector('.city-controls').open=false;changeLanguage(lang==='id'?'en':'id');}});
 function changeLanguage(value){lang=value;try{localStorage.setItem('jakarta-dashboard-lang',lang);localStorage.setItem('jakarta-atlas-language',lang);}catch{}const u=new URL(location.href);u.searchParams.set('lang',lang);history.replaceState(null,'',u);applyLanguage();refresh();}
 $('language').addEventListener('change',()=>changeLanguage($('language').value)); // axiom-audit-ignore honesty -- Optional local preference persistence; current controls and source values remain available with explicit defaults.
