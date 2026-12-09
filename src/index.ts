@@ -450,6 +450,12 @@ async function fetchEnvironmentProvider(url: string, format: "json" | "text", tt
     }
   });
 }
+// The oldest moment a provider was actually asked, among the feeds used. A
+// cached copy keeps the time it was fetched; stamping now would make it look fresh.
+function providerCheckedAt(...feeds: Array<{ fetchedAt: string } | null>): string {
+  const stamps = feeds.map(f => Date.parse(f?.fetchedAt ?? "")).filter(Number.isFinite);
+  return new Date(stamps.length ? Math.min(...stamps) : Date.now()).toISOString();
+}
 function normalizedUtc(time: unknown): string | null {
   if (typeof time !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z?$/.test(time)) return null;
   const stamp = time.endsWith("Z") ? time : time + "Z";
@@ -819,10 +825,11 @@ async function handleAirTimeline(): Promise<Response> {
   windUrl.searchParams.set("wind_speed_unit", "ms");
   windUrl.searchParams.set("forecast_days", "2");
   windUrl.searchParams.set("timezone", "UTC");
-  const [airRow, windRow] = await Promise.all([
-    fetchEnvironmentProvider(airUrl.toString(), "json", 600).then(d => d?.body ?? null).catch(() => null),
-    fetchEnvironmentProvider(windUrl.toString(), "json", 600).then(d => d?.body ?? null).catch(() => null),
+  const [airFeed, windFeed] = await Promise.all([
+    fetchEnvironmentProvider(airUrl.toString(), "json", 600),
+    fetchEnvironmentProvider(windUrl.toString(), "json", 600),
   ]);
+  const airRow = airFeed?.body ?? null, windRow = windFeed?.body ?? null;
   const airOk = airRow?.utc_offset_seconds === 0 && Number.isFinite(airRow?.latitude) && Number.isFinite(airRow?.longitude)
     && distanceKm(point.lat, point.lng, airRow.latitude, airRow.longitude) <= 35
     && airRow?.hourly_units?.pm2_5 === "μg/m³" && airRow?.hourly_units?.pm10 === "μg/m³"
@@ -865,7 +872,8 @@ async function handleAirTimeline(): Promise<Response> {
   return jsonResponse({
     available: true, airAvailable: true, windAvailable: windJoined,
     windNote: windJoined ? "Wind joined by exact model hour." : "Wind unavailable or failed validation; air values retained. No calm or transport is assumed.",
-    checkedAt: new Date().toISOString(),
+    // When the model was actually asked, not when this cached copy was served.
+    checkedAt: providerCheckedAt(airFeed, windJoined ? windFeed : null),
     sample: { lat: point.lat, lng: point.lng, name: point.name, name_id: point.name_id },
     grid: { air: { lat: airRow.latitude, lng: airRow.longitude }, wind: windJoined ? { lat: windRow.latitude, lng: windRow.longitude } : null },
     resolution: "CAMS global 0.4° (~45 km); hourly API output interpolated from the native three-hourly model",
@@ -886,7 +894,8 @@ async function handleWindField(): Promise<Response> {
   url.searchParams.set("wind_speed_unit", "ms");
   url.searchParams.set("forecast_days", "2");
   url.searchParams.set("timezone", "UTC");
-  const payload = await fetchEnvironmentProvider(url.toString(), "json", 600).then((d) => d?.body ?? null).catch(() => null);
+  const feed = await fetchEnvironmentProvider(url.toString(), "json", 600);
+  const payload = feed?.body ?? null;
   const rows = Array.isArray(payload) ? payload : payload ? [payload] : [];
   const cells: any[] = [];
   const seen = new Set<string>();
@@ -925,7 +934,7 @@ async function handleWindField(): Promise<Response> {
   }
   const allTimes = Array.from(new Set(cells.flatMap((c: any) => c.hours.map((h: any) => h.validAt)))).sort();
   return jsonResponse({
-    available: true, contract: "wind-field-v1", checkedAt: new Date().toISOString(),
+    available: true, contract: "wind-field-v1", checkedAt: providerCheckedAt(feed),
     requestedPoints: WIND_SAMPLE_POINTS.length,
     cellCount: cells.length,
     // Open-Meteo snapped the requests onto fewer model cells than were asked
@@ -977,7 +986,8 @@ async function handleSynoptic(): Promise<Response> {
   // 20 s JSON budget with margin for a cold edge. This call gets its own
   // timeout; it is still bounded, so a hung provider returns an explicit
   // outage rather than holding the request open.
-  const payload = await fetchEnvironmentProvider(url.toString(), "json", 600, 45000).then((d) => d?.body ?? null).catch(() => null);
+  const feed = await fetchEnvironmentProvider(url.toString(), "json", 600, 45000);
+  const payload = feed?.body ?? null;
   const rows: any[] = Array.isArray(payload) ? payload : payload ? [payload] : [];
   const cells: any[] = [];
   const seen = new Set<string>();
@@ -1029,7 +1039,7 @@ async function handleSynoptic(): Promise<Response> {
   }
   const hours = Array.from(new Set(cells.flatMap((c: any) => c.hours.map((h: any) => h.validAt)))).sort();
   return jsonResponse({
-    available: true, contract: "synoptic-v1", checkedAt: new Date().toISOString(),
+    available: true, contract: "synoptic-v1", checkedAt: providerCheckedAt(feed),
     requestedPoints: SYNOPTIC_POINTS.length,
     cellCount: cells.length,
     spacingKm: gridStepKm(cells),

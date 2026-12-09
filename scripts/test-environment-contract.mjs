@@ -169,5 +169,18 @@ try {
   assert.equal(data.storm.available,true); assert.equal(data.storm.systems.length,0);
   assert.equal(data.places[1].air.pm25,null); assert.equal(data.places[1].air.usAqi,40);
   weather={bad:true};assert.equal((await request('/api/atlas/rainfall')).status,503);
+  // A cached wind field keeps the time the model was actually asked; stamping
+  // "now" on an eight-minute-old copy would make it look fresh.
+  {
+    const asked=new Date(Date.now()-8*60000).toISOString(),hour=Math.floor(Date.now()/3600000)*3600000;
+    const time=[0,1,2].map(i=>new Date(hour+i*3600000).toISOString().slice(0,16));
+    const row={utc_offset_seconds:0,latitude:-6.2,longitude:106.8,hourly_units:{wind_speed_10m:'m/s',wind_direction_10m:'°'},hourly:{time,wind_speed_10m:[3,4,5],wind_direction_10m:[90,100,110]}};
+    const saved=globalThis.caches;
+    globalThis.caches={default:{match:async(k)=>/wind_speed_10m/.test(k.url)?Response.json({body:[row],fetchedAt:asked}):null,put:async()=>{}}};
+    const wf=await (await request('/api/atlas/wind-field')).json();
+    globalThis.caches=saved;
+    assert.equal(wf.available,true,'cached wind field served');
+    assert.equal(wf.checkedAt,asked,'checkedAt is when the model was asked, not when the copy was served');
+  }
 } finally { globalThis.fetch=originalFetch;globalThis.caches=originalCaches; }
 console.log('PASS environment contract: provider dates, product matrices, fixed radar host/paths, stale/future frames, UTC, complete forecast sums, zero and missing data');
