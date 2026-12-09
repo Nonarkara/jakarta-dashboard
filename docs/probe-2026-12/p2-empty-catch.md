@@ -64,3 +64,22 @@ Outcome codes from the plan: (S) justified silence, state the reason in a commen
 6. Missing reason comments on silent-by-design catches: dashboard.js:351, polder-preparedness.js:64, index.ts:434/443/766/778, haze.js:40/42/65/66/76, jakarta.js:27/37, app.js:95, water-traffic.js:29, dashboard.js:48 (so the proposed test, "a catch must carry a reason or call the status path", passes).
 7. A8/A9/A2: refusal-module load failure and `loadInsight` flatten 429 into "unavailable"; use refusal.js `readJson` on every fetch.
 8. Test design: the PLAN's gate must count both forms (block and promise); a regex for `catch {}` alone finds 32, not 56.
+
+## Resolution (2026-12-09, claude-opus-5.5)
+
+Fixed, each with a test or a browser check:
+- `src/index.ts` `fetchEnvironmentProvider`: failures are logged with host and status or error kind (4c311d9).
+- `src/jakarta.js` alerts: one unreadable CAP detail no longer hides the readable warnings (ad16957).
+- `src/hydrology.ts` traffic-stream: a malformed catalogue is a 503, not a 500 (2a9c064).
+- `src/rate-limit.ts`: a faulty native limiter falls back to the isolate counter instead of waving traffic through (fc17725).
+- `public/app.js` green lens and `public/water-traffic.js` comparison: the failure is now said on screen (6d28863).
+- `public/research.js:26`: not a defect. It reads only the site's own `/data` files, which the `/api/` limiter never refuses; the misleading comment was corrected (1710118).
+
+Kept silent on purpose (no change):
+- Cache `match`/`put` in `src/index.ts`, `src/jakarta.js`, `src/haze.js`: a cache fault only costs a refetch.
+- `localStorage` reads and writes in `dashboard.js`, `i18n.js`, `theme.js`: blocked storage falls back to the default language or theme.
+- `reader.cancel()` inside a size-cap error path (`coastal.ts`, `jakarta.js`, `haze.js`): the original error is rethrown.
+- `video.play()` in `water-traffic.js`: autoplay refusal leaves the player's own controls.
+- `loadRefusalModule().catch(()=>null)`: the callers fall back to `fallbackRead`, which still says "unavailable".
+- `fetch(...).then(readStatic).catch(()=>null)` in `app.js` and `wind-field.js`: every caller turns null into an on-screen "unavailable" or, for green, the note added in 6d28863.
+- `env.JAKARTA_TILES.head().catch(()=>null)` in health: a missing head is reported as unavailable in the health body.
