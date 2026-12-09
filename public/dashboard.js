@@ -112,9 +112,11 @@ function renderFlood(){
  const d=floodData;
  $('flood-reports').innerHTML=hasFloodReports(d)?'<strong>'+num(d.reportCount)+' '+(stale(d.fetchedAt,SOURCE_RULES.flood.maxAgeMs)?t('laporan pada jendela satu jam saat pengambilan · kedaluwarsa','reports in the one-hour window at retrieval · stale'):t('laporan dalam satu jam terakhir','reports in the last hour'))+'</strong><p class="note">'+t('Tidak ada laporan bukan berarti jalan kering. Cakupan laporan warga tidak merata.','No reports does not mean dry streets. Citizen-report coverage is uneven.')+'</p>'+evidence('PetaBencana',t('laporan warga','crowdsourced'),d.fetchedAt,t('Diambil','Retrieved'))+'<a href="https://petabencana.id/" target="_blank" rel="noopener">PetaBencana ↗</a>':unavailable('/api/jakarta/flood-reports');
 }
+// BMKG strings are shown verbatim under their label; an empty or "-" field is no row at all.
+function sourceRow(label,value){const v=String(value??'').trim();return v&&v!=='-'?'<p>'+esc(label)+': '+esc(v)+'</p>':'';}
 function renderQuake(){
  const d=quakeData,q=d?.event;
- $('earthquake').innerHTML=q?'<strong>M '+num(q.magnitude,1)+' · '+num(q.depthKm)+' km</strong><p>'+esc(q.region)+'</p><p>'+esc(q.felt)+'</p>'+evidence('BMKG',t('kejadian resmi · Indonesia','official event · Indonesia'),q.observedAt,t('Pengamatan','Observed'))+'<p class="note">'+t('Kejadian terakhir di Indonesia; belum tentu dekat Jakarta.','Latest event in Indonesia; may be far from Jakarta.')+'</p>':unavailable('/api/jakarta/earthquake');
+ $('earthquake').innerHTML=q?'<strong>M '+num(q.magnitude,1)+' · '+num(q.depthKm)+' km</strong>'+sourceRow('BMKG',q.region)+sourceRow(t('Dirasakan (MMI)','Felt (MMI)'),q.felt)+evidence('BMKG',t('kejadian resmi · Indonesia','official event · Indonesia'),q.observedAt,t('Pengamatan','Observed'))+'<p class="note">'+t('Kejadian terakhir di Indonesia; belum tentu dekat Jakarta.','Latest event in Indonesia; may be far from Jakarta.')+'</p>':unavailable('/api/jakarta/earthquake');
 }
 function renderTransit(){
  if(!transit){$('route-results').innerHTML=unavailable();return;}

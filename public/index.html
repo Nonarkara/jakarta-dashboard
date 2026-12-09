@@ -71,6 +71,7 @@
       </nav>
     </header>
 
+    <div class="atlas-lens-bar">
     <nav class="atlas-lenses" aria-label="Explore city conditions">
 <details id="atlas-lens-evidence"><summary>Explore evidence</summary><div id="atlas-lens-body"></div></details>
       <button data-lens="city" aria-pressed="true">City in 3D</button>
@@ -90,6 +91,8 @@
       <button data-lens="air" aria-pressed="false">Air & wind</button>
       <button data-lens="haze" aria-pressed="false">Regional haze</button>
     </nav>
+    <span class="lens-scroll"><button type="button" data-scroll="-1" tabindex="-1" aria-label="Scroll lenses left" hidden>‹</button><button type="button" data-scroll="1" tabindex="-1" aria-label="Scroll lenses right" hidden>›</button></span>
+    </div>
     <section class="atlas-lens-story" aria-live="polite"><strong id="atlas-lens-title">Read the city, from skyline to street</strong><span id="atlas-lens-description">Choose a map lens. Sources and valid times stay with the evidence.</span></section>
     <div class="atlas-map-wrap">
       <div id="atlas-map" class="atlas-map" aria-label="3D map of Jakarta"></div>

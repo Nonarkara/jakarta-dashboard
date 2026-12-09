@@ -71,4 +71,37 @@
   lensPopup.className = 'atlas-lens-popup';
   lensPopup.append(context, document.getElementById('atlas-lens-body'));
   document.getElementById('atlas-lens-evidence').append(lensPopup);
+  // The lens strip scrolls; the "‹ ›" pair beside it says so. Each half shows only
+  // when there is more strip in its direction, and the pressed lens is always
+  // brought into the strip (never scrollIntoView: inside the dashboard's iframe
+  // that would scroll the parent page too).
+  const strip = document.querySelector('.atlas-lenses');
+  const cue = strip && strip.parentElement.querySelector('.lens-scroll');
+  if (cue) {
+    const [back, next] = cue.querySelectorAll('button');
+    const update = () => {
+      const max = strip.scrollWidth - strip.clientWidth;
+      back.hidden = strip.scrollLeft <= 1;
+      next.hidden = max <= 1 || strip.scrollLeft >= max - 1;
+    };
+    const reveal = (button) => {
+      const left = button.offsetLeft, right = left + button.offsetWidth;
+      if (left < strip.scrollLeft || right > strip.scrollLeft + strip.clientWidth) {
+        strip.scrollLeft = left - (strip.clientWidth - button.offsetWidth) / 2;
+      }
+      update();
+    };
+    cue.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-scroll]');
+      if (button) strip.scrollBy({ left: Number(button.dataset.scroll) * strip.clientWidth * 0.8, behavior: 'smooth' });
+    });
+    strip.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    window.addEventListener('atlas:language', () => requestAnimationFrame(update));
+    new MutationObserver((records) => {
+      for (const record of records) if (record.target.getAttribute('aria-pressed') === 'true') reveal(record.target);
+    }).observe(strip, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+    requestAnimationFrame(() => { const pressed = strip.querySelector('button[data-lens][aria-pressed="true"]'); pressed ? reveal(pressed) : update(); });
+    if (document.fonts) document.fonts.ready.then(update);
+  }
 })();

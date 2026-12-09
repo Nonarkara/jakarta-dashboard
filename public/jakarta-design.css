@@ -141,12 +141,6 @@ body[data-surface="jakarta-dashboard"] .masthead {
   letter-spacing: -.055em; color: var(--ink);
   white-space: nowrap;
 }
-.city-version {
-  flex: none; font: 600 9px/1 var(--font-sans);
-  letter-spacing: .04em; color: var(--dim);
-  margin-top: 1px;
-  white-space: nowrap;
-}
 .city-brand { text-decoration: none; }
 body[data-surface="jakarta-dashboard"] .sections { border: 0; padding: 0; min-width: 0; }
 body[data-surface="jakarta-dashboard"] .sections a { padding: 8px; font-size: var(--type-note); display: flex; align-items: center; }
@@ -510,24 +504,17 @@ body.atlas-workbench .atlas-menu > summary { min-height:24px; padding:2px 8px; f
 body.atlas-workbench .atlas-menu-body { z-index:65; width:min(360px,calc(100vw - 16px)); }
 body.atlas-workbench .atlas-lens-story { display:none; }
 .atlas-map-loading.is-unavailable { z-index:1; pointer-events:none; padding:12px; text-align:center; }
-/* The strip scrolls past the viewport edge with no affordance, so the last lens
-   was cut mid-word. A mask would be the obvious way to fade it, but the lens
-   evidence panel is a position:fixed DESCENDANT of this scroller, and a mask on
-   an ancestor establishes a containing block — which trapped the panel and hid
-   it entirely. Verified: removing the mask alone restored it. So the edge is
-   done with scroll shadows instead: the two `local` covers ride with the
-   content and mask the two `scroll` shadows at each end, so the shadow appears
-   only when there is genuinely more strip in that direction.
-   MSH: zero gradients. Scroll shadows are drawn with box-shadow on pseudo-elements,
-   not background-image gradients. */
-body.atlas-workbench .atlas-lenses { min-height:0; align-items:center; padding:0 26px 0 0; gap:0; position:relative; }
-body.atlas-workbench .atlas-lenses::before,
-body.atlas-workbench .atlas-lenses::after {
-  content:""; position:absolute; top:0; bottom:0; width:26px; pointer-events:none;
-  box-shadow:inset 14px 0 14px -14px rgba(0,0,0,.16), inset 26px 0 26px -26px var(--bg);
-}
-body.atlas-workbench .atlas-lenses::before { left:0; }
-body.atlas-workbench .atlas-lenses::after { right:0; }
+/* The strip scrolls past the viewport edge, so the last lens was cut mid-word
+   with no sign that more existed. Scroll shadows on ::before/::after were tried
+   and never showed: an absolute child of a scroller rides away with the content.
+   So the cue is a real control: a "‹ ›" pair BESIDE the strip (not over it, so
+   no tab is ever covered), each half shown only when there is more strip in its
+   direction (atlas-layout.js). No mask, no gradient: a mask here would trap the
+   fixed lens panel. */
+body.atlas-workbench .atlas-lens-bar { display:flex; min-width:0; min-height:0; }
+body.atlas-workbench .atlas-lens-bar > .atlas-lenses { flex:1 1 auto; min-width:0; }
+body.atlas-workbench .atlas-lenses { min-height:0; align-items:center; gap:0; position:relative; }
+body.atlas-workbench .atlas-lens-bar > .lens-scroll { flex:none; display:flex; border-block:1px solid var(--line-bright); background:var(--bg); }
 body.atlas-workbench .atlas-lenses button { min-height:30px; padding:4px 8px; font-size:12px; }
 body.atlas-workbench #atlas-lens-evidence { position:sticky; left:0; order:-1; flex:none; background:var(--bg); z-index:60; margin:0; border:0; padding:0; }
 body.atlas-workbench #atlas-lens-evidence > summary { display:flex; align-items:center; min-height:30px; padding:4px 8px; font-size:12px; white-space:nowrap; cursor:pointer; border-right:1px solid var(--line); }
@@ -1106,13 +1093,6 @@ body[data-surface="jakarta-dashboard"] .map-panel { grid-template-rows:minmax(0,
 body[data-surface="jakarta-dashboard"] .map-panel > .map-heading.visually-hidden { padding:0; }
 body[data-surface="jakarta-dashboard"] #city-map { grid-row:1; }
 
-/* The thin version chip beside JKTX fits on desktop and standard phones (>=346px)
-   but causes the masthead to wrap to 56px at narrow phone widths (320–345px).
-   Hide it there; the footer already carries the build stamp. */
-@media (max-width: 345px) {
-  body[data-surface="jakarta-dashboard"] .city-version { display:none; }
-}
-
 /* FM-01 — the phone floor for focusable fields.
    iOS zooms the page when a field it focuses is under 16px, and the reader
    lands somewhere they did not choose. The component rules set 12–14px for
@@ -1127,3 +1107,5 @@ body[data-surface="jakarta-dashboard"] #city-map { grid-row:1; }
 @media (max-width: 430px) {
   input, select, textarea { font-size: 16px !important; }
 }
+body.atlas-workbench .lens-scroll button { width:24px; min-height:24px; padding:0; border:0; border-left:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
+body.atlas-workbench .lens-scroll button[hidden] { display:none; }
