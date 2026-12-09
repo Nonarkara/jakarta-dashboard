@@ -581,6 +581,12 @@ const MEASURE = (opts) => {
         // first run reported div#workspace against section.panel.observations —
         // a parent against its own child — as an S0 on the dashboard.
         if (nodes[i].contains(nodes[j]) || nodes[j].contains(nodes[i])) continue;
+        // A label is not a duplicate. Trigram containment is measured against the
+        // SHORTER text, so a two-word section ("Pantauan kota") is "contained" in
+        // any long neighbour that happens to use those words. Below eight words
+        // (forty characters in Thai/CJK) there is no prose to duplicate.
+        const shorter = sections[i].length <= sections[j].length ? sections[i] : sections[j];
+        if (/[\u0E00-\u0E7F\u4E00-\u9FFF]/.test(shorter) ? shorter.length < 40 : shorter.split(/\s+/).filter(Boolean).length < 8) continue;
         const a = grams(sections[i]);
         const b = grams(sections[j]);
         let inter = 0;

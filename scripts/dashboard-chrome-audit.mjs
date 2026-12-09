@@ -37,6 +37,11 @@ export async function auditDashboardChrome(browser,base,{shots='',archiveBase=''
    await page.evaluate(()=>{document.querySelector('.map-heading').classList.add('visually-hidden');document.querySelector('.map-panel').style.cssText=window.savedMapEntry.panel;document.getElementById('city-map').style.cssText=window.savedMapEntry.frame;});
    if(width===390){
     await page.locator('#city-navigation > summary').click();
+    // A click still lands on a half-clipped item, so measure the drawer itself:
+    // it shipped 78px off the left edge while 'Menu opens weather' passed.
+    const drawer=await page.evaluate(()=>{const n=document.querySelector('#city-navigation nav.sections'),b=()=>{const r=n.getBoundingClientRect();return {left:Math.round(r.left),right:Math.round(r.right)};},now=b();n.style.setProperty('right','0','important');n.style.setProperty('left','auto','important');const old=b();n.style.removeProperty('right');n.style.removeProperty('left');return {now,old,vw:innerWidth};});
+    assert.ok(drawer.now.left>=0&&drawer.now.right<=drawer.vw,'the open Menu drawer is on screen: '+JSON.stringify(drawer.now));
+    assert.ok(drawer.old.left<0,'the drawer check bites: the right:0 anchor it shipped with must read as clipped '+JSON.stringify(drawer.old));
     await page.locator('#city-navigation [data-open="weather-detail-dialog"]').click();
     assert.equal(await page.locator('#weather-detail-dialog').isVisible(),true,'Menu opens weather');
     await page.keyboard.press('Escape');

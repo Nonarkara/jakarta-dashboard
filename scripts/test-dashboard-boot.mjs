@@ -36,6 +36,14 @@ let bite = null;
 try { vm.runInContext(source + '\nnew MutationObserver(dedupeMasthead);', vm.createContext({ ...globals }), { filename: 'mutant.js' }); } catch (e) { bite = e; }
 assert.equal(bite && bite.name, 'ReferenceError', 'the boot check refuses an undefined top-level name');
 console.log('PASS dashboard boot: the client runs top to bottom, and an undefined name is refused');
+// BMKG earthquake rows: shown verbatim under a label, and a "-" or empty field renders nothing.
+assert.equal(typeof context.sourceRow, 'function', 'sourceRow is defined');
+assert.equal(context.sourceRow('BMKG', '-'), '', 'a "-" field renders no row');
+assert.equal(context.sourceRow('BMKG', '  '), '', 'an empty field renders no row');
+assert.equal(context.sourceRow('BMKG', undefined), '', 'a missing field renders no row');
+assert.match(context.sourceRow('BMKG', '71 km TimurLaut MALUKUBRTDAYA'), /BMKG: 71 km TimurLaut MALUKUBRTDAYA/, 'the source string is kept verbatim');
+console.log('PASS earthquake rows: verbatim under a label, no row for "-" or empty');
+
 
 // The controller also needs real nodes: permissive browser stand-ins cannot
 // detect a repair that deletes its inputs or breaks a disclosure's tag.
@@ -45,8 +53,7 @@ function dashboardMarkup(markup){
  for(const id of required)assert.equal((markup.match(new RegExp(' id="'+id+'"','g'))||[]).length,1,'one required controller node: '+id);
  assert.equal((markup.match(/<header\b[^>]*class="masthead"/g)||[]).length,1,'one source-owned masthead');
  assert.match(markup,/<details id="city-navigation"/,'Menu is a native disclosure');
- assert.match(markup,/<span class="city-version"/,'version chip beside JKTx');
- assert.match(readFileSync(new URL('../public/jakarta-design.css',import.meta.url),'utf8'),/max-width:\s*345px\)\s*\{[^}]*\.city-version\s*\{\s*display:\s*none/,'the chip must be hidden at 345px and below, where it wrapped the masthead to 56px');
+ assert.doesNotMatch(markup,/class="city-version"/,'the version lives in the footer only, not beside JKTx');
 }
 dashboardMarkup(html);
 for(const id of ['language','source-status','map-status'])assert.throws(()=>dashboardMarkup(html.replace(' id="'+id+'"','')),/required controller node/,'deleted controller node must fail');

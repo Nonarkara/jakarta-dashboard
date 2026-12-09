@@ -325,7 +325,7 @@ console.log('PASS anti-slop contracts, preserved visuals, independent loading, t
   const ceiling = (label, n, max) => assert.ok(n <= max,
     `${label}: ${n} is above the ceiling of ${max}. Use a token instead, or remove one elsewhere.`);
   const sizes = new Set(values('font-size').filter((v) => !v.startsWith('var(')));
-  ceiling('distinct literal font-size values', sizes.size, 12);
+  ceiling('distinct literal font-size values', sizes.size, 11);
   const layers = new Set(values('z-index').filter((v) => /^-?\d+$/.test(v)));
   ceiling('distinct literal z-index values', layers.size, 22);
   ceiling('!important declarations', (all.match(/!important/g) || []).length, 28);
@@ -333,5 +333,5 @@ console.log('PASS anti-slop contracts, preserved visuals, independent loading, t
     .map(([, s]) => s.replace(/[^{}]*(:root|\[data-theme)[^{}]*\{[^{}]*\}/g, ''))
     .join('\n').match(/#[0-9a-fA-F]{3,8}\b/g) || [];
   ceiling('hex colours outside the token blocks', looseHex.length, 11);
-  console.log(`PASS house law across public/: radius 0, no gradient, no drop shadow, token fonts only, no emoji; ceilings font-size ${sizes.size}/12, z-index ${layers.size}/22, !important ${(all.match(/!important/g) || []).length}/28, loose hex ${looseHex.length}/11`);
+  console.log(`PASS house law across public/: radius 0, no gradient, no drop shadow, token fonts only, no emoji; ceilings font-size ${sizes.size}/11, z-index ${layers.size}/22, !important ${(all.match(/!important/g) || []).length}/28, loose hex ${looseHex.length}/11`);
 }
