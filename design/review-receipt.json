@@ -1,47 +1,47 @@
 {
-  "uiFingerprint": "d02744467f3a2350427ce9f3a4002efd587074d31f99e49c711944497419db4b",
+  "uiFingerprint": "73ccf2aaad677ac41ba9262fe31ce8c9b63e2d006a361da30349c8b8d9495666",
   "auditor": "claude-sonnet-5.5",
   "builder": "claude-opus-5.5",
-  "verdict": "REVISE",
+  "verdict": "PASS",
   "url": "http://127.0.0.1:64764 (local build, live upstream data)",
   "build": "jakarta-atlas-20261207-1796646266-e58c2ff",
   "widths": [320, 390, 768, 1024, 1440],
   "langs": ["id", "en"],
   "date": "2026-12-09",
   "findings": [
-    {"status": "open", "severity": "S1", "id": "menu-clipped", "pattern": "SP clipped / occluded navigation", "route": "/ @320, 390, 768 (both languages)", "selector": "#city-navigation nav.sections (the phone Menu drawer)", "note": "The drawer opens 78px off the left edge at 320 and 390 (nav x=-78, width 180) and 50px at 768 (x=-50), so item labels are cut: 'City map' reads as 'p', 'Sources & method' as 'ources & method', 'Research & method' as 'h & method' (shots2/menu-390-en.png, shots2/menu-768-b.png). Cause: .city-navigation is justify-self:start (jakarta-design.css, media max-width:1000px) while the drawer is anchored right:0 to a 36px-wide summary at x=65. At 320 the version chip was already hidden before U4, so this layout is not new there; whether U4's chip removal moved it further at 390/768 is not confirmed. This is the only route to the dashboard dialogs and the research page on a phone, so it is the main finding."},
-    {"status": "known, scheduled", "severity": "S2", "id": "atlas-controls-dup", "route": "/atlas @390 and 1440", "selector": "#atlas-menu a[href=\"/research\"], a[href=\"#atlas-areas\"], a[href=\"#atlas-data\"]", "note": "Controls menu still repeats Quick jump and Data & sources that the map shows as controls (U5-U7)"},
+    {"status": "held for owner", "severity": "S2", "id": "research-three-names", "route": "/ (masthead and phone Menu)", "selector": "button[data-open=official-dialog] 'Research', a[href=/research] 'Research & method ↗', button[data-open=sources-dialog] 'Sources & method'", "note": "three adjacent controls with near-identical names and different targets; the labels do not tell them apart"},
+    {"status": "known, scheduled", "severity": "S2", "id": "atlas-controls-dup", "route": "/atlas", "selector": "#atlas-menu a[href=\"/research\"], a[href=\"#atlas-areas\"], a[href=\"#atlas-data\"]", "note": "Controls menu repeats Quick jump and Data & sources shown as map controls (U5-U7)"},
     {"status": "known, scheduled", "severity": "S2", "id": "research-eyebrow", "route": "/research", "note": "eyebrow 'Riset · metode' against 'Riset & metode' elsewhere (U5-U7)"},
-    {"status": "known, scheduled", "severity": "S2", "id": "wrap-quickjump", "route": "/ @320", "selector": "iframe summary.atlas-panel-summary", "note": "the + still drops to its own line and the box is two rows high (shots2/home-320-id.png, bottom-left) (U5-U7)"},
-    {"status": "open", "severity": "S2", "id": "SP-14-observations", "pattern": "SP-14", "route": "/ @1440", "selector": "section.panel.observations", "note": "scrollHeight 1059-1076 in clientHeight 846 (live and slop-check); slop-check still lists it at 1440, which the plan's U1 accept line says it should not. The right panel is fixed: alerts-panel 846/846 and the earthquake card top at y=548 (was 1734 and y=940). The left overflow is real content (five weather rows plus five model-AQI rows, 25% over) and the South Jakarta row is cut at the fold, so it reads as a scroller; I rate it S2, not blocking by itself."},
-    {"status": "open", "severity": "S2", "id": "research-two-doors", "route": "/ (masthead and phone Menu)", "selector": "button[data-open=official-dialog] ('Research') beside a[href=/research] ('Research & method ↗') and button[data-open=sources-dialog] ('Sources & method')", "note": "Three adjacent controls with near-identical names: the dialog opens the method paper ('Cara sistem ini dibuat'), the link opens the research page of the same subject. Different targets, so U4's accept line holds, but the labels do not tell them apart. The builder reported the overlap to the owner; recorded here so it stays open."},
-    {"status": "advisory, not a finding", "id": "MSH-02", "selector": "#alerts-panel .warning button 'Show affected area'", "measurement": "129x44 box for a 16px label next to a link; not flagged by the checker; not in this diff"},
-    {"status": "advisory, not a finding", "id": "MSH-02", "selector": ".lens-scroll button (span>button:nth-child(2))", "measurement": "24x24 around one glyph, wRatio 6.62, hRatio 1.41; tabindex -1 by plan"},
-    {"status": "known, scheduled", "severity": "S2", "id": "F8/F10/F11", "route": "/atlas, /research", "note": "native language select on /atlas masthead; floating map controls wrap at 320/390; /research source links 19-20px high (hit area 44 at 768, O16)"}
+    {"status": "known, scheduled", "severity": "S2", "id": "wrap-quickjump", "route": "/ @320", "selector": "iframe summary.atlas-panel-summary", "note": "the + drops to its own line (U5-U7)"},
+    {"status": "accepted as content, S2", "severity": "S2", "id": "SP-14-observations", "pattern": "SP-14", "route": "/ @1440", "selector": "section.panel.observations", "note": "scrollHeight 1059-1076 in clientHeight 846; five weather rows plus five model-AQI rows. Real content, per the coordinator's ruling. The right panel fits (alerts-panel 846/846)."},
+    {"status": "known, scheduled", "severity": "S2", "id": "F8/F10/F11", "route": "/atlas, /research", "note": "native language select on /atlas masthead; floating map controls wrap at 320/390; /research source links 19-20px high"},
+    {"status": "advisory, not a finding", "id": "MSH-02", "selector": ".lens-scroll button; #alerts-panel .warning button 'Show affected area'", "measurement": "24x24 around one glyph (wRatio 6.62); 129x44 for a 16px label"}
   ],
   "verified": [
-    "Review finding 1 closed on live data: alerts-panel 846/846 at 1440, earthquake card at y=548 in both languages; 'Read in full' toggles to 1126px and back to 846 (aria-expanded flips), ISPU reference folds and opens, state survives a language switch",
-    "Review finding 2 closed: at 1440 the map's own Research & method link is hidden when embedded (only the masthead link remains); /atlas standalone still shows it",
-    "U2 quake card verbatim under 'BMKG:' with no '-' row; U3 lens strip: deep link ?lens=haze visible at 320, 390, 1440, back hidden at start, next hidden at end, nothing covered, bar height unchanged",
-    "Nine dashboard dialogs opened at 390 in id and en: each fits (x=17, width 356), no sideways overflow, Close button visible; 30 renders (3 routes x 5 widths x 2 langs) with no sideways overflow"
+    "Previous S1 closed: the Menu drawer is on screen at 320, 390, 768 and 1000 in id and en (nav x=65 at 320-600, x=83 at 601-1000; right edge 245 and 263, inside every viewport). All 11 rows are 32px high, left aligned, not clipped (scrollWidth within clientWidth) and hit-testable at their centre (elementFromPoint returns the row). Also checked at 345, 346, 400, 600, 601, 999, 1001, 1200: no overflow; the inline nav takes over above 1000.",
+    "At 320 and 390 in both languages every one of the eight dialog items opened its dialog when clicked from the open drawer; links are #workspace, /atlas?lang=<lang> and /research",
+    "30 renders (3 routes x 5 widths x 2 languages): no sideways overflow",
+    "Earlier closures still hold: alerts-panel 846/846 at 1440, earthquake card on the first screen (y=290 with today's bulletin); lens strip cue and deep link ?lens=haze behave at 320, 390, 1440",
+    "slop-check: verdict=passed S0=0 findings=0"
   ],
   "keptOnPurpose": [
     {"item": "dashboard map share 58% at 1440 (checker suppresses MP-01)", "styleLine": "STYLE.md Allow: rule dashboard-map-share in jakarta-design.css"},
     {"item": "research first screen as a composed two-column index (MSH-03 suppressed)", "styleLine": "STYLE.md Allow: rule research-figures in research.html"},
-    {"item": "lens-scroll cue 24px, lens strip controls 30px, map controls 44px", "styleLine": "STYLE.md Layout: Dense text-control groups use the adopted24px floor, lens-panel controls32px, map zoom/rotate44px"}
+    {"item": "drawer rows 32px, lens-scroll cue 24px, map controls 44px", "styleLine": "STYLE.md Layout: Dense text-control groups use the adopted24px floor, lens-panel controls32px, map zoom/rotate44px"}
   ],
   "unverified": [
+    "geometry-audit did not pass this time: two runs against this server both ended 'UNVERIFIED: 20 panels had no data, so nothing was proved' (air panel did not populate, rain flow syn850 and haze flow haze850 did not start, polder budget did not compute, at 390 and 375 and the other phone widths). The machine was loaded (load average about 6-7, another geometry-audit process running) and the same audit passed on this server in the two earlier rounds. The only UI change since then is the Menu drawer CSS on the dashboard, which that audit does not touch, but the atlas-lens geometry was therefore not re-proved at this fingerprint",
     "Not rendered on a real phone or the iOS simulator; widths were emulated desktop Chrome viewports",
-    "Live production URL not rendered: only this local build with live upstream data (bulletin length changes by the hour; the clamp was verified with today's single 923-character bulletin only)",
-    "Whether finding menu-clipped existed at 390 and 768 before U4: a baseline render of e10cbc0 failed to load from a static server, so only the 320 argument (chip already hidden) is made",
+    "Live production URL not rendered: only this local build with live upstream data",
     "slop-check ran against the local build with no upstream data in some panels",
-    "Keyboard order and screen-reader output for the lens-scroll buttons and the Read in full button not tested",
+    "Keyboard order and screen-reader output for the Menu drawer, the lens-scroll buttons and the Read in full button not tested",
     "Dark and high-contrast themes not rendered",
-    "Dashboard dialogs at 768 and 1024 not opened; /research in English checked by script, screenshots viewed only for Indonesian in the first pass"
+    "Dashboard dialogs opened at 390 in the previous round and by click at 320 and 390 now; not opened at 768 or 1024",
+    "Menu drawer link items (Full atlas, Research & method) were read for their href but not followed"
   ],
   "tools": {
-    "slopCheck": "verdict=passed S0=0 findings=0 suppressed=4 advisory=57 unverified=0 (local build)",
-    "geometryAudit": "PASS against http://127.0.0.1:64764: 5 viewports x 11 lenses, no overlap, no sideways overflow, touch targets held",
-    "playwright": "own scripts in the audit scratchpad: renders, drawer and dialog probes, panel scroll metrics, lens strip deep-link and scroll probes"
+    "slopCheck": "verdict=passed S0=0 findings=0 suppressed=4 advisory=56 unverified=0 (local build)",
+    "geometryAudit": "UNVERIFIED twice (20 panels had no data); earlier rounds PASS on the same server",
+    "playwright": "own scripts in the audit scratchpad: drawer measure and click sweep at 8 widths, 30 renders, panel scroll metrics, lens strip probes"
   }
 }
