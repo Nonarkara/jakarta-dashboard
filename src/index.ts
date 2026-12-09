@@ -309,14 +309,16 @@ async function handleAreas(request: Request, env: Env): Promise<Response> {
 }
 
 async function handleDistricts(): Promise<Response> {
-  // Names and rough centroids only. No population or area figures: there is
-  // no verified, dated source wired in, and a rounded number would read as one.
+  // Names only. No point: an administrative centre is not a place anything
+  // happened, and a hand-rounded centroid would be used as a pin (house rule:
+  // no pin over a wrong pin). No population or area figures: there is no
+  // verified, dated source wired in, and a rounded number would read as one.
   const districts = [
-    { id: "pusat", nameEn: "Central Jakarta", nameId: "Jakarta Pusat", centroid: [106.8340, -6.1820] },
-    { id: "utara", nameEn: "North Jakarta", nameId: "Jakarta Utara", centroid: [106.8650, -6.1300] },
-    { id: "barat", nameEn: "West Jakarta", nameId: "Jakarta Barat", centroid: [106.7600, -6.1700] },
-    { id: "selatan", nameEn: "South Jakarta", nameId: "Jakarta Selatan", centroid: [106.8100, -6.2700] },
-    { id: "timur", nameEn: "East Jakarta", nameId: "Jakarta Timur", centroid: [106.9000, -6.2300] },
+    { id: "pusat", nameEn: "Central Jakarta", nameId: "Jakarta Pusat" },
+    { id: "utara", nameEn: "North Jakarta", nameId: "Jakarta Utara" },
+    { id: "barat", nameEn: "West Jakarta", nameId: "Jakarta Barat" },
+    { id: "selatan", nameEn: "South Jakarta", nameId: "Jakarta Selatan" },
+    { id: "timur", nameEn: "East Jakarta", nameId: "Jakarta Timur" },
   ];
   return jsonResponse({
     tool: "atlas.districts",
@@ -327,7 +329,7 @@ async function handleDistricts(): Promise<Response> {
       name: "curated static list in the worker",
       tier: "unverified-reference",
       observedAt: null,
-      note: "The five mainland kota administrasi of DKI Jakarta with approximate centroids. Not boundaries; Kepulauan Seribu is outside the atlas bbox.",
+      note: "The five mainland kota administrasi of DKI Jakarta, names only: no centroid or boundary is published; Kepulauan Seribu is outside the atlas bbox.",
     },
   });
 }

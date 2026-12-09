@@ -24,6 +24,7 @@ try {
   for (const path of ['/api/atlas/areas', '/api/atlas/buildings']) {
     for (const bbox of ['bad', '107,-6,106,-7', '106,,107,-6', '106,-7,107,100']) assert.equal((await request(path + '?bbox=' + bbox)).status, 400);
   }
+  { const d = await (await request('/api/atlas/districts')).json(); assert.equal(d.count, 5); assert.ok(d.districts.every(x => !('centroid' in x) && !('lat' in x) && !('lng' in x)), 'districts publish names, never an administrative centroid'); }
   for (const query of ['lng=106.8oops&lat=-6.2', 'lng=&lat=', 'lng=106.8&lat=-6.2no']) assert.equal((await request('/api/atlas/at-this-point?' + query)).status, 400);
   // Elevation: only a bounded, real PNG is relabelled image/png and cached.
   {
