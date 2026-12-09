@@ -2002,6 +2002,7 @@ async function renderExposureLens(request) {
   });
   return { cuts };}
 
+let greenShapesMissing = false;
 async function loadGreenGeometry(request) {
   const geo = await fetch(insightAsset('green'), { headers: { accept: 'application/json' } }).then(readStatic).catch(() => null);
   if (request !== lensRequest || !geo) return false;
@@ -2404,6 +2405,7 @@ function renderLensEvidence() {
       // actually sees. Both belong on this lens, table first.
       renderGreenPanel(insightData);
       if (greenSpaceController) greenSpaceController.render(body);
+      if (greenShapesMissing) { const note = document.createElement('p'); note.textContent = lensText('The published green-space polygons could not be loaded; none are drawn.', 'Poligon ruang hijau yang dipublikasikan gagal dimuat; tidak ada yang digambar.'); body.prepend(note); }
     }
     else if (activeLens === 'coverage') { renderCoveragePanel(insightData); if (synopticController) synopticController.render(document.getElementById('atlas-lens-body')); }
     else renderConfidencePanel(insightData, buildingShare);
@@ -2569,11 +2571,14 @@ async function selectCityLens(lens) {
   } else if (lens === 'green') {
     // The published polygons stay as the atlas's own insight-green layer, with
     // its click handling; this module chooses which satellite view sits above it.
-    await loadGreenGeometry(request);
+    const greenShapes = await loadGreenGeometry(request);
     if (request !== lensRequest) return;
     try { const controller = await loadGreenSpace(); if (request !== lensRequest) return; controller.show(document.getElementById('atlas-lens-body')); }
     catch { if (request === lensRequest) document.getElementById('atlas-lens-body').textContent = lensText('The green-space evidence is unavailable.', 'Bukti ruang hijau tidak tersedia.'); }
     if (request !== lensRequest) return;
+    // Without its polygons the map shows no green at all; say so rather than
+    // let an empty map read as a city without parks.
+    greenShapesMissing = !greenShapes;
     openLensEvidenceOnDesktop();
     // Close enough that the published polygons are more than a pixel wide: the
     // median site is about four metres across, so at a city-wide zoom this
