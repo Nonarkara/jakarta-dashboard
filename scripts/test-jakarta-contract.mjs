@@ -25,6 +25,13 @@ try {
   const pr=await handleJakarta(new Request('https://test/api/jakarta/alerts?lang=id')),pd=await pr.json();
   assert.equal(pr.status,200,'a fresh bulletin with a readable warning is served');assert.equal(pd.alerts.length,1,'the readable warning survives');assert.equal(pd.missing,1);assert.equal(pd.available,false,'still honest that it is incomplete');
  }
+ // An oversized body is refused while streaming, without a declared length.
+ {
+  let pulled=0;const chunk=new Uint8Array(500000).fill(32);
+  globalThis.fetch=async()=>new Response(new ReadableStream({pull(c){pulled++;if(pulled>20){c.close();return;}c.enqueue(chunk);}}));
+  const big=await handleJakarta(new Request('https://test/api/jakarta/alerts?lang=en'));
+  assert.equal(big.status,503,'oversized provider body is a 503');assert.ok(pulled<=6,'reading stopped near the cap, pulled '+pulled+' chunks');
+ }
  globalThis.fetch=async()=>new Response('forbidden',{status:403});r=await handleJakarta(new Request('https://test/api/jakarta/alerts'));assert.equal(r.status,503);assert.equal((await r.json()).available,false);
  globalThis.fetch=async()=>Response.json({result:{type:'FeatureCollection',features:[]}});r=await handleJakarta(new Request('https://test/api/jakarta/flood-reports'));let d=await r.json();assert.equal(d.state,'no-reports-returned');assert.equal(d.reportCount,0);
  globalThis.fetch=async()=>Response.json({error:'upstream failure'});r=await handleJakarta(new Request('https://test/api/jakarta/flood-reports'));d=await r.json();assert.equal(d.reportCount,null);assert.equal(r.status,503);

@@ -22,6 +22,18 @@ async function singleFlight(key, fetcher) {
   return promise;
 }
 
+// Read at most 2 MB and stop there, instead of reading everything and then
+// measuring it: a huge or endless body must not be held in memory.
+const MAX_PROVIDER_BYTES=2000000;
+async function boundedText(r){
+  if(Number(r.headers.get('content-length'))>MAX_PROVIDER_BYTES)throw Error('provider body oversized');
+  if(!r.body)return '';
+  const reader=r.body.getReader(),chunks=[];let size=0;
+  try{while(true){const c=await reader.read();if(c.done)break;size+=c.value.byteLength;if(size>MAX_PROVIDER_BYTES)throw Error('provider body oversized');chunks.push(c.value);}}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}
+  const bytes=new Uint8Array(size);let o=0;for(const c of chunks){bytes.set(c,o);o+=c.byteLength;}
+  return new TextDecoder().decode(bytes);
+}
 async function provider(url,ttl,xml=false){
   const key=new Request(url);const cache=globalThis.caches?.default;
   try{const hit=await cache?.match(key);if(hit)return await hit.json();}catch{}
@@ -32,7 +44,7 @@ async function provider(url,ttl,xml=false){
     try{
      const r=await fetch(url,{headers:{'User-Agent':'JakartaDashboard/1.0 (jakarta.nonarkara.org)'},signal:AbortSignal.timeout(12000)});
      if(!r.ok)return {available:false,error:'HTTP '+r.status,fetchedAt:new Date().toISOString()};
-     const text=await r.text();if(text.length>2000000||xml&&/<!DOCTYPE|<!ENTITY/i.test(text))throw Error('invalid provider body');
+     const text=await boundedText(r);if(xml&&/<!DOCTYPE|<!ENTITY/i.test(text))throw Error('invalid provider body');
      const result={available:true,body:xml?parser.parse(text):JSON.parse(text),fetchedAt:new Date().toISOString()};
      try{await cache?.put(key,Response.json(result,{headers:{'cache-control':`public, max-age=${ttl}`}}));}catch{}
      return result;
