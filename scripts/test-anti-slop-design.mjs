@@ -327,11 +327,11 @@ console.log('PASS anti-slop contracts, preserved visuals, independent loading, t
   const sizes = new Set(values('font-size').filter((v) => !v.startsWith('var(')));
   ceiling('distinct literal font-size values', sizes.size, 11);
   const layers = new Set(values('z-index').filter((v) => /^-?\d+$/.test(v)));
-  ceiling('distinct literal z-index values', layers.size, 22);
+  ceiling('distinct literal z-index values (layers are named in jakarta-design.css :root)', layers.size, 0);
   ceiling('!important declarations', (all.match(/!important/g) || []).length, 28);
   const looseHex = sheets.filter(([f]) => f.endsWith('.css'))
     .map(([, s]) => s.replace(/[^{}]*(:root|\[data-theme)[^{}]*\{[^{}]*\}/g, ''))
     .join('\n').match(/#[0-9a-fA-F]{3,8}\b/g) || [];
   ceiling('hex colours outside the token blocks', looseHex.length, 11);
-  console.log(`PASS house law across public/: radius 0, no gradient, no drop shadow, token fonts only, no emoji; ceilings font-size ${sizes.size}/11, z-index ${layers.size}/22, !important ${(all.match(/!important/g) || []).length}/28, loose hex ${looseHex.length}/11`);
+  console.log(`PASS house law across public/: radius 0, no gradient, no drop shadow, token fonts only, no emoji; ceilings font-size ${sizes.size}/11, z-index ${layers.size}/0, !important ${(all.match(/!important/g) || []).length}/28, loose hex ${looseHex.length}/11`);
 }
