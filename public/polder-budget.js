@@ -1,4 +1,6 @@
 import {createPreparedness} from './polder-preparedness.js';
+// A publisher link must be http(s), or one of this site's own /data files.
+const publisherHref=url=>typeof url==='string'&&(/^https?:\/\/[^\s<>"']+$/i.test(url)||/^\/data\/[^\s<>"']*$/.test(url));
 import {rainForBoundary,waterBudget,stormProfile,MAX_ACCOUNT_M3} from './polder-budget-model.js';
 import {readJson,isRefusalError,refusalMessage} from './refusal.js';
 
@@ -91,7 +93,7 @@ export function createPolderBudget(map,{text:t,isCurrent,state,buildTag}) {
   cover.append(el('p',n(row.nativeCells)+' '+t('native pixel centres inside the original polygon','pusat piksel asli di dalam poligon asli')+' · '+n(row.nodataCells)+' '+t('no data','tanpa data')+'. '+t('Holes retained; boundary pixels selected by their centres. No runoff coefficient is inferred.','Lubang dipertahankan; piksel batas dipilih menurut pusatnya. Koefisien limpasan tidak disimpulkan.'),'meta'));
   const coverTable=el('table');for(const c of row.classes.filter(c=>c.cells>0)){const tr=el('tr');tr.append(el('th',t(c.nameEn,c.nameId)),el('td',n(100*c.cells/Math.max(1,row.validCells),1)+'%'));coverTable.append(tr);}cover.append(coverTable,el('p','© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · CC BY 4.0','meta'));parent.append(cover);
   parent.append(el('p',t('One independent boundary scenario. Boundaries can overlap. No river exchange, tide, terrain, drain routing or measured pump/storage capacity is included. Water above available space is not a mapped flood.','Satu skenario batas independen. Batas dapat tumpang tindih. Tidak mencakup pertukaran sungai, pasang surut, elevasi, perutean saluran, atau kapasitas pompa/penyimpanan terukur. Air di atas ruang tersedia bukan banjir terpetakan.'),'meta'));
-  const methods=el('p');for(const [title,url] of [['DSDA',context.boundarySourceUrl],['WorldCover',context.landCoverSourceUrl],[t('Calculation & hashes','Perhitungan & hash'),'/data/jakarta-v1/polder-budget-context.json']]){const ok=typeof url==='string'&&(/^https?:\/\/[^\s<>"']+$/i.test(url)||/^\/data\//.test(url));if(!ok){methods.append(el('span',title),document.createTextNode(' · '));continue;}const a=el('a',title+' ↗');a.href=url;a.target='_blank';a.rel='noopener';methods.append(a,document.createTextNode(' · '));}parent.append(methods);
+  const methods=el('p');for(const [title,url] of [['DSDA',context.boundarySourceUrl],['WorldCover',context.landCoverSourceUrl],[t('Calculation & hashes','Perhitungan & hash'),'/data/jakarta-v1/polder-budget-context.json']]){if(!publisherHref(url)){methods.append(el('span',title),document.createTextNode(' · '));continue;}const a=el('a',title+' ↗');a.href=url;a.target='_blank';a.rel='noopener';methods.append(a,document.createTextNode(' · '));}parent.append(methods);
   const exportButton=button(t('Export scenario JSON','Ekspor skenario JSON'),()=>{});parent.append(exportButton);
   view={output,plot,source,table,runoffLabel,forecastButton,stormButton,stormField,exportButton};recompute();
  }

@@ -450,8 +450,10 @@ async function boundedBytes(response: Response, maxBytes: number): Promise<Uint8
   for (const c of chunks) { out.set(c, o); o += c.byteLength; }
   return out;
 }
-// Environment feeds (forecast, air, wind, pressure, FIRMS, GIBS) are well under this.
-const PROVIDER_MAX_BYTES = 8_000_000;
+// The largest feed is the GIBS capabilities XML: 6.5 MB on 2026-12-09 and
+// growing as layers are added. 32 MB leaves about 5x headroom and still stops
+// an endless or hostile body.
+const PROVIDER_MAX_BYTES = 32_000_000;
 async function fetchEnvironmentProvider(url: string, format: "json" | "text", ttl: number, timeoutMs?: number): Promise<{ body: any; fetchedAt: string } | null> {
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(url);

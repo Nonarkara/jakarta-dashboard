@@ -28,7 +28,14 @@ for (const f of ['dashboard.js', 'flood-data.js', 'official-data.js', 'app.js'])
 // DOM assignments from data go through the same check (app.js waterScenario,
 // polder-budget.js publisher URLs).
 assert.match(read('app.js'), /if\(safeHref\(waterScenario\.sourceUrl\)\)link\.href=safeHref\(waterScenario\.sourceUrl\)/, 'waterScenario link is checked');
-assert.match(read('polder-budget.js'), /const ok=typeof url==='string'&&\(\/\^https\?/, 'polder-budget links are checked');
+{
+  const src = read('polder-budget.js');
+  const def = src.match(/const publisherHref=[^\n]*/)?.[0];
+  assert.ok(def && /if\(!publisherHref\(url\)\)\{/.test(src), 'polder-budget links go through publisherHref');
+  const ok = new Function(def.replace('const publisherHref=', 'return '))();
+  for (const good of ['https://dsda.jakarta.go.id/x', '/data/jakarta-v1/polder-budget-context.json']) assert.ok(ok(good), 'allows ' + good);
+  for (const bad of ['javascript:alert(1)', 'javascript://%0Aalert(1)', 'data:text/html,x', '//evil.example', '/\\evil', '/data/x"onclick=y', '', null, 7]) assert.ok(!ok(bad), 'rejects ' + String(bad));
+}
 // A rejected URL renders text, never href="" (a live link to this page).
 assert.doesNotMatch(read('app.js'), /<a href="' \+ escapeHtml\(safeHref\(product\.sourceUrl\)\) \+ '"[^']*'\) \+ '/, 'no unconditional source anchor');
 assert.match(read('app.js'), /safeHref\(product\.sourceUrl\) \? '<a href=/, 'source anchor only when the URL passes');
