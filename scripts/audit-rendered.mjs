@@ -282,14 +282,14 @@ for (const [path, label] of PAGES) {
     // band now grows to fit its controls, so making the control taller on its
     // own changes nothing. The shipped page is what has to come back.
     const bite = await page.evaluate(() => {
-      const sel = document.querySelector('.atlas-header .atlas-theme-control select');
+      const sel = document.querySelector('.atlas-header #atlas-language');
       if (!sel || typeof window.__SL_CROPPED__ !== 'function') return { skipped: true };
       const pick = (list) => list.find((c) => c.name === '#atlas-language') || null;
       const before = pick(window.__SL_CROPPED__());
       const style = document.createElement('style');
       style.textContent = `
         body.atlas-workbench .atlas-page { grid-template-rows: 28px 26px minmax(0,1fr) !important; }
-        .atlas-header .atlas-theme-control select { min-height:40px !important; }
+        .atlas-header #atlas-language { min-height:40px !important; }
       `;
       document.head.append(style);
       const after = pick(window.__SL_CROPPED__());
