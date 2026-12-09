@@ -1,0 +1,43 @@
+#!/bin/sh
+# Tracked pre-commit hook. Install once per clone: bash scripts/install-hooks.sh
+#
+# 1. Secret scan (Doctrine Law 4): blocks a staged file that matches a live-key
+#    pattern. Never prints the matched value.
+# 2. Design law: when a stylesheet, page, STYLE.md or the allowlist is staged,
+#    run the static anti-slop checks (radius 0, no gradient, no drop shadow,
+#    token fonts only, no emoji, the ratchet ceilings) and the allowlist check.
+#    Both run in seconds and need no browser. The rendered checks run in the
+#    gate (scripts/gate-local.sh); this stops slop at the moment it is written.
+
+PATTERNS='AIza[0-9A-Za-z_-]{30,}|nvapi-[0-9A-Za-z_-]{20,}|sk-ant-[0-9A-Za-z_-]{20,}|sk-proj-[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z]{20,}|cfoat_[0-9A-Za-z]{20,}|[0-9]{8,10}:AA[0-9A-Za-z_-]{30,}|eyJhbGciOi[0-9A-Za-z_-]{20,}\.[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}'
+
+STAGED="$(git diff --cached --name-only --diff-filter=ACM)"
+FAIL=0
+for f in $STAGED; do
+  case "$f" in
+    *.png|*.jpg|*.jpeg|*.gif|*.webp|*.pdf|*.woff|*.woff2|*.ico|*.mp4|*.mp3) continue ;;
+  esac
+  if git show ":$f" | grep -qE "$PATTERNS"; then
+    echo "BLOCKED: $f matches a live-key pattern. Move it to .env (gitignored). If it ever touched history, ROTATE it."
+    FAIL=1
+  fi
+done
+if [ "$FAIL" = "1" ]; then
+  echo "Commit refused: secrets never enter history."
+  exit 1
+fi
+
+if echo "$STAGED" | grep -qE '^public/[^/]+\.(css|html)$|^STYLE\.md$|^slop-allowlist\.json$'; then
+  if ! node scripts/test-anti-slop-design.mjs >/dev/null 2>/tmp/jakarta-precommit-slop.$$; then
+    grep -E 'AssertionError|ceiling|found' /tmp/jakarta-precommit-slop.$$ | head -5
+    rm -f /tmp/jakarta-precommit-slop.$$
+    echo "Commit refused: design law (scripts/test-anti-slop-design.mjs). See STYLE.md."
+    exit 1
+  fi
+  rm -f /tmp/jakarta-precommit-slop.$$
+  if ! node scripts/test-slop-allowlist.mjs >/dev/null; then
+    echo "Commit refused: slop-allowlist.json no longer matches STYLE.md Allow."
+    exit 1
+  fi
+fi
+exit 0

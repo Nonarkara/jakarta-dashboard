@@ -79,6 +79,7 @@ ${has('void') ? '<div class="void"></div>' : ''}
 ${has('overflow') ? '<div class="wide">wide box forces overflow</div>' : ''}
 <section id="a"><h1>Alpha</h1><p>${words('alpha', 220)}</p></section>
 <section id="b"><h1>${has('dupe') ? 'Alpha' : 'Beta'}</h1><p>${has('dupe') ? words('alpha', 220) : words('beta', 220)}</p></section>
+${has('hiddenDupe') ? `<dialog><section id="c"><h1>Alpha</h1><p>${words('alpha', 220)}</p></section></dialog>` : ''}
 </main>
 </body>
 </html>`;
@@ -180,6 +181,13 @@ for (const [defect, expected] of Object.entries(DEFECTS)) {
   assert.equal(exitCode, expected.severity === 'S0' ? 1 : 0,
     `${defect}: exit code must follow S0 only, not S1`);
 }
+
+// 2b. Text that is not rendered is not a duplicate. A closed <dialog> repeating
+//     a visible section's prose must raise nothing: this was the source of all
+//     30 standing SP-03 findings on `/` before December 2026.
+const hidden = runFixture('hidden-dupe', new Set(['hiddenDupe']));
+assert.deepEqual(hidden.packet.findings, [],
+  `a closed dialog repeating visible text must raise nothing, raised: ${hidden.packet.findings.map((f) => `${f.pattern} ${JSON.stringify(f.evidence)}`).join('; ')}`);
 
 rmSync(TMP, { recursive: true, force: true });
 console.log(`PASS slop-check fixture: a clean page raises nothing, and each of ${Object.keys(DEFECTS).length} defects raises its own pattern and no other`);

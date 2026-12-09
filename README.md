@@ -104,9 +104,10 @@ showing a colour.
 
 ```bash
 npm install
+bash scripts/install-hooks.sh                         # once per clone: secret scan + design law at commit
 npm run verify && npm run typecheck && npm test
 npm run dev                                         # local; seed the preview bucket first
-npm run release                                     # the only deploy path: gates, deploy, byte checks, live smokes
+RELEASE_AGENT=<name> npm run release                # the only deploy path: gates, deploy, byte checks, live smokes
 ```
 
 Rebuilding data (one-off, ~30 min, network heavy):

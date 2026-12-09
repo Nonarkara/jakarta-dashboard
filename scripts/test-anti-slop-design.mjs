@@ -294,3 +294,44 @@ console.log('PASS anti-slop contracts, preserved visuals, independent loading, t
   assert.match(receipt, /A fix without a disposition is not a closed review/, 'the receipt states the rule it enforces');
   console.log(`PASS a review verdict is answered: ${rows.length} findings dispositioned, none left unanswered, and its numbers still match the source`);
 }
+
+// ── House law across EVERY page and stylesheet (added 9 December 2026) ──────
+// The checks above guard named surfaces. These guard the whole of public/, so a
+// rounded corner, a gradient or a starter-pack font cannot land in a file no
+// one thought to name. The counted ones are ratchets: the ceiling is today's
+// number and may only go DOWN. Lower it in the same commit that removes one.
+{
+  const { readdirSync } = await import('node:fs');
+  const names = readdirSync(new URL('../public/', import.meta.url));
+  const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
+  const sheets = names.filter((f) => /\.(css|html)$/.test(f)).map((f) => [f, strip(read('public/' + f))]);
+  const all = sheets.map(([, s]) => s).join('\n');
+  const values = (prop) => [...all.matchAll(new RegExp(prop + '\\s*:\\s*([^;}"]+)', 'g'))]
+    .map((m) => m[1].replace(/!important/, '').trim());
+
+  const radius = values('border-radius').filter((v) => !/^(0|0px|50%|none)$/.test(v));
+  assert.deepEqual(radius, [], `radius is 0 except true circles (50%); found ${radius.join(', ')}`);
+  assert.doesNotMatch(all, /gradient\(/, 'no gradient fills anywhere in public/');
+  const shadows = values('box-shadow').filter((v) => !/^none$/.test(v) && !/\binset\b/.test(v));
+  assert.deepEqual(shadows, [], `no drop shadows (inset hairlines only); found ${shadows.join(', ')}`);
+  assert.doesNotMatch(all, /\b(Inter|Roboto|Poppins|Montserrat|Open Sans|Lato|Josefin Sans|Fraunces|Playfair)\b/,
+    'no starter-pack or rejected font anywhere in public/');
+  const families = [...new Set(values('font-family'))].filter((v) => v && !/^var\(--(font-sans|font-display|font-mono|mono)\b/.test(v));
+  assert.deepEqual(families, [], `font-family goes through the font tokens only; found ${families.join(', ')}`);
+
+  const code = names.filter((f) => /\.(html|js)$/.test(f)).map((f) => read('public/' + f)).join('\n');
+  assert.doesNotMatch(code, /\p{Emoji_Presentation}/u, 'no emoji used as icons in public/');
+
+  const ceiling = (label, n, max) => assert.ok(n <= max,
+    `${label}: ${n} is above the ceiling of ${max}. Use a token instead, or remove one elsewhere.`);
+  const sizes = new Set(values('font-size').filter((v) => !v.startsWith('var(')));
+  ceiling('distinct literal font-size values', sizes.size, 12);
+  const layers = new Set(values('z-index').filter((v) => /^-?\d+$/.test(v)));
+  ceiling('distinct literal z-index values', layers.size, 22);
+  ceiling('!important declarations', (all.match(/!important/g) || []).length, 28);
+  const looseHex = sheets.filter(([f]) => f.endsWith('.css'))
+    .map(([, s]) => s.replace(/[^{}]*(:root|\[data-theme)[^{}]*\{[^{}]*\}/g, ''))
+    .join('\n').match(/#[0-9a-fA-F]{3,8}\b/g) || [];
+  ceiling('hex colours outside the token blocks', looseHex.length, 11);
+  console.log(`PASS house law across public/: radius 0, no gradient, no drop shadow, token fonts only, no emoji; ceilings font-size ${sizes.size}/12, z-index ${layers.size}/22, !important ${(all.match(/!important/g) || []).length}/28, loose hex ${looseHex.length}/11`);
+}

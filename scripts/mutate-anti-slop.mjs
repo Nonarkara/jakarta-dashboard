@@ -86,6 +86,62 @@ const MUTANTS = [
     to: '.lede{max-width:65ch;',
     expect: /the lede is still capped at 55ch/,
   },
+  {
+    name: 'a rounded corner lands in the dashboard stylesheet',
+    file: 'public/dashboard.css',
+    from: '.warning p{max-width:65ch}',
+    to: '.warning p{max-width:65ch}.card{border-radius:8px}',
+    expect: /radius is 0 except true circles/,
+  },
+  {
+    name: 'a decorative gradient returns',
+    file: 'public/dashboard.css',
+    from: '.warning p{max-width:65ch}',
+    to: '.warning p{max-width:65ch}.card{background:linear-gradient(#fff,#eee)}',
+    expect: /no gradient fills anywhere/,
+  },
+  {
+    name: 'a drop shadow returns',
+    file: 'public/dashboard.css',
+    from: '.warning p{max-width:65ch}',
+    to: '.warning p{max-width:65ch}.card{box-shadow:0 2px 8px rgba(0,0,0,.2)}',
+    expect: /no drop shadows/,
+  },
+  {
+    name: 'the starter-pack font comes back',
+    file: 'public/dashboard.css',
+    from: '.warning p{max-width:65ch}',
+    to: '.warning p{max-width:65ch}.card{font-family:Inter,sans-serif}',
+    expect: /no starter-pack or rejected font/,
+  },
+  {
+    name: 'a thirteenth literal font size',
+    file: 'public/dashboard.css',
+    from: '.warning p{max-width:65ch}',
+    to: '.warning p{max-width:65ch}.card{font-size:17px}',
+    expect: /distinct literal font-size values/,
+  },
+  {
+    name: 'a twenty-third literal layer',
+    file: 'public/dashboard.css',
+    from: '.warning p{max-width:65ch}',
+    to: '.warning p{max-width:65ch}.card{z-index:9999}',
+    expect: /distinct literal z-index values/,
+  },
+  {
+    name: 'one more !important',
+    file: 'public/dashboard.css',
+    from: '.warning p{max-width:65ch}',
+    to: '.warning p{max-width:65ch}.card{color:red!important}',
+    expect: /!important declarations/,
+  },
+  {
+    name: 'an emoji is used as an icon',
+    file: 'public/dashboard.html',
+    from: '<title>Jakarta · Pantauan kota</title>',
+    to: '<title>\u{1F30A} Jakarta · Pantauan kota</title>',
+    expect: /no emoji used as icons/,
+  },
 ];
 
 let fixtureChecked=false;

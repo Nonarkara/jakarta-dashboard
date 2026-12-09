@@ -54,6 +54,10 @@ check_clean() {
   fi
 }
 check_clean
+if [ -z "${RELEASE_AGENT:-}" ]; then
+  echo "warning: RELEASE_AGENT is unset; release commits will say 'unattributed-release'." >&2
+  echo "         Run as: RELEASE_AGENT=<your-name> npm run release" >&2
+fi
 # ONE definition of green. gate-local.sh is what CI runs on every push and
 # what the release runs on every candidate, so a gate cannot live in one and
 # not the other: that drift is how the chrome census went missing from CI
@@ -64,6 +68,8 @@ check_clean
 # checks, the whole test suite, the spatial gate AND its falsifier, the chrome
 # census AND its falsifier.
 bash scripts/gate-local.sh
+# Builder is not auditor: UI that no second agent reviewed does not ship.
+node scripts/check-review-receipt.mjs
 # Minutes passed since the first check; a parallel agent may have dirtied the
 # tree meanwhile. The committed-work guarantee must hold at the deploy moment,
 # not only at the gate.

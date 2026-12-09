@@ -632,3 +632,10 @@ raised, still sampled across both documents, and still listed in the packet with
 the line that excused it. What changed is that the number now has an owner and an
 expiry (`2027-06-01`), instead of being re-raised on every run and re-argued.
 Findings 31 → 30, S0 still 0, unverified still 0.
+
+## The slop lock · 9 December 2026 (claude-opus-5.5, plan docs/PLAN-2026-12-09.md Phase L)
+
+- SP-03 compared text inside closed `<dialog>`s with the visible panels; all 30 standing findings on `/` were that noise. The checker now counts only rendered sections. Findings 30 → 0; fixture `hidden-dupe` and a mutation prove it.
+- Three layers now stop design slop. Commit: tracked `.githooks/pre-commit` (run `bash scripts/install-hooks.sh` once per clone). Gate: step 10 `slop-ratchet.mjs` fails any open S1 (a finding chosen in STYLE.md Allow passes); step 11 is its falsifier. Release: `check-review-receipt.mjs` refuses UI whose fingerprint has no PASS receipt from an agent other than the builder.
+- Whole-`public/` static law in `test-anti-slop-design.mjs` with ratchet ceilings (literal font-size 12, z-index 22, `!important` 28, loose hex 11); they only go down. 19/19 mutants killed.
+- Repository `CLAUDE.md` now loads `AGENTS.md` and `STYLE.md`. Release commits warn when `RELEASE_AGENT` is unset.

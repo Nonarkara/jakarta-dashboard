@@ -314,7 +314,7 @@ map, which is the primary task. And a direct `selectOption` in the rendered audi
 was refused by Playwright because the select lives in a collapsed drawer; both
 real reader paths to it perturb the geometry the audit measures.
 
-## 7. Budgets are declared per route, and a breach is a prompt
+## 7. S0 fails, a new S1 fails until chosen, budgets are prompts
 
 The guide's §7 marks several budgets HARD, while its own O2 forbids scores and
 quotas. For this product the resolution is:
@@ -324,7 +324,15 @@ quotas. For this product the resolution is:
   zero, a pass claimed for a surface never entered. The checker writes an
   `unverified` verdict and exits 2 when either primary map cannot be measured.
   A measured S0 defect exits 1. Both outcomes stop the production gate.
-- **Everything else is a declared budget in `STYLE.md`, per route** — atlas,
+- **A new S1 fails until it is fixed or chosen** (since 9 December 2026).
+  `scripts/slop-ratchet.mjs` runs after the checker and fails on any S1 left in
+  `findings` after suppression. Choosing it means a line in `STYLE.md` Allow and
+  the matching `slop-allowlist.json` row with an expiry; it then moves to
+  `suppressed` and passes. That is a decision, not a score. Before this, S1 was
+  only "a prompt to investigate", and 30 stood open for weeks — all of them
+  noise from comparing text inside closed dialogs, which nobody checked because
+  nothing made them.
+- **Budgets are declared in `STYLE.md`, per route** — atlas,
   dashboard, research — and a breach is a prompt to investigate, never a
   numeric failure. `MSH-LAW.md` §6 already says this about chrome footprint: a
   large footprint is a prompt to investigate, not a universal numeric failure.

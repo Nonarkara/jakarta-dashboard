@@ -21,9 +21,10 @@
 // implementation of a rule that already has a gate is how the census went
 // missing from CI.
 //
-// Severity follows docs/design/SLOP-ADOPTION.md §7: S0 geometry is automatic,
-// everything else is a declared budget and a prompt to investigate. S0 and
-// unverified primary maps stop the gate. gate-local.sh runs this as one step.
+// Severity follows docs/design/SLOP-ADOPTION.md §7: S0 fails always. A new S1
+// fails (through slop-ratchet.mjs) until it is fixed or named in STYLE.md.
+// Budgets stay advisory prompts. No scores. S0 and unverified primary maps
+// stop this script; gate-local.sh runs the ratchet as the next step.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -557,7 +558,14 @@ const MEASURE = (opts) => {
 
   // ── SP-03 duplication, script-aware ──────────────────────────────────────
   {
-    const nodes = [...document.querySelectorAll('section,main>div')];
+    // Only what is rendered counts. A section inside a closed <dialog> has
+    // innerText but no pixels; comparing it against the visible panel it
+    // summarises produced all 30 standing SP-03 findings on `/` (Dec 2026),
+    // and a detector that cries on every run trains every agent to ignore it.
+    const nodes = [...document.querySelectorAll('section,main>div')].filter((el) =>
+      !el.closest('dialog:not([open])') &&
+      (typeof el.checkVisibility !== 'function' ||
+        el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })));
     const sections = nodes.map((s) => (s.innerText || '').replace(/\s+/g, ' ').trim().toLowerCase());
     const grams = (t) => { const g = new Set(); for (let i = 0; i < t.length - 2; i++) g.add(t.slice(i, i + 3)); return g; };
     const substantial = (t) => {
@@ -855,7 +863,7 @@ writeFileSync(path.join(OUT, 'findings.json'), JSON.stringify({
   generatedAt: new Date().toISOString(),
   routes,
   viewports: VIEWPORTS,
-  policy: 'S0 fails, unreadable primary maps are unverified, and other findings are prompts (docs/design/SLOP-ADOPTION.md §7)',
+  policy: 'S0 fails, a new S1 fails until fixed or named in STYLE.md, unreadable primary maps are unverified, budgets are prompts (docs/design/SLOP-ADOPTION.md §7)',
   verdict,
   findings, advisory, unverified, suppressed: suppressedAll,
 }, null, 2));
