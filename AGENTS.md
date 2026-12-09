@@ -20,11 +20,11 @@ Three "spatial hallucinations": layout MSH (unjustified space), geometry faults 
 4. Map/data: the map keeps the viewport, top and bottom bars ≤56px each, nothing covers the map on load.
 5. Logos sit directly on the page surface: no box, border, chip, pill, shadow or backing panel, ever.
 6. The eight giveaways (NG-01…08) are banned unless `STYLE.md` names them. Fonts: exactly Universa Civic + Source Sans 3.
-7. Subtract before add: one radius system, ≤3 shadows, no emoji icons, no decorative gradient or glass, no first-load modal. Box, pill and type-size budgets are declared per route in `STYLE.md`; a breach is a prompt to investigate, never a numeric failure.
+7. Subtract before add: one radius system, ≤3 shadows, no emoji icons, no decorative gradient or glass, no first-load modal. Box, pill and type-size budgets are declared per route in `STYLE.md`; a budget breach is a prompt to investigate. S0 fails always; a new S1 finding fails the gate until it is fixed or named in `STYLE.md` Allow.
 8. **This product ships Indonesian and English only — there is no Thai and no CJK.** Do not import the guide's TH-\*/ZH-\* rules; they describe a surface that does not exist. `lang` per block and the Indonesian length budget still apply.
 9. Measurements run inside `scripts/gate-local.sh`, the one definition of green. A second script may not define pass.
 10. Builder ≠ auditor. A different agent reports PASS/REVISE/BLOCK with auditor, URL, widths, langs, findings, kept-on-purpose and unverified.
 11. Never invent data or proof, rename the product, reorder sections, or "fix" by deleting earned content.
-12. No scores, quotas or AI-likeness percentages. Evidence plus an independent reviewer decide.
+12. No scores, quotas or AI-likeness percentages. Evidence plus an independent reviewer decide. S0 fails always; a new S1 fails until it is fixed or named in `STYLE.md`.
 13. Jakarta's own families, which the guide does not have: **DQ** data honesty (a refusal is not a zero; unknown is not 0; never join two datums), **EV** evidence integrity (evidence names the build and the surface it reached), **GG** gate integrity (one definition of green; every gate has a falsifier shown to fail), **IF** embedded surfaces (a parent gate may not claim a pass for a child it cannot see), **RL** release continuity (the deployed build's commit exists on the remote; a commit message's claims are checkable against its diff).
 <!-- /slop-field-guide:v3 -->
