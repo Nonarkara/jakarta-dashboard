@@ -24,6 +24,14 @@ unless `RELEASE_GATE=1` — and only this script sets it.
 - Chrome is installed, or `CHROME_PATH` points at one. Several gates drive it.
 - No other agent is deploying. The script takes a `mkdir` lock in the git common
   dir; a second deploy is refused rather than interleaved.
+- `RELEASE_AGENT=<your-name>` is set, so the stamp and evidence commits name you.
+- **Review receipt.** `design/review-receipt.json` matches the current UI. The
+  release refuses otherwise (`scripts/check-review-receipt.mjs`, right after the
+  gate). If you changed any `public/*.css` or `public/*.html`, a *different*
+  agent audits the candidate (docs/PLAN-2026-12-09.md §7), then writes the
+  receipt with `uiFingerprint` from `node scripts/check-review-receipt.mjs
+  --fingerprint`, `verdict: "PASS"`, and its own name as `auditor`, and commits
+  it with its own `Agent:` trailer. The builder never writes the receipt.
 
 ## What happens, in order
 
