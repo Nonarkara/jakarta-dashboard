@@ -594,7 +594,7 @@ body[data-surface="jakarta-dashboard"] .map-panel > .note[hidden] { display:none
     space the viewport actually has. Anchoring at left:0 let a min-width panel
     start at the trigger and end past the viewport at 390px. */
  body[data-surface="jakarta-dashboard"] .city-navigation .sections { position:absolute; top:100%; right:0; width:min(180px,calc(100vw - 16px)); max-height:70svh; overflow:auto; display:grid; z-index:70; background:var(--bg-raised); border:1px solid var(--line); }
- body[data-surface="jakarta-dashboard"] .city-navigation .sections > * { min-height:44px; padding:8px 12px; }
+ body[data-surface="jakarta-dashboard"] .city-navigation .sections > * { min-height:32px; padding:4px 12px; display:flex; align-items:center; justify-content:flex-start; text-align:left; }
  .city-preferences { grid-column:3; grid-row:1; }
  body[data-surface="jakarta-dashboard"] .map-panel > .note { left:8px; top:100px; }
 }
@@ -1073,6 +1073,8 @@ body[data-surface="jakarta-dashboard"] .source-status-row { max-width:65ch; }
  body[data-surface="jakarta-dashboard"] .masthead { grid-template-columns:auto auto minmax(0,1fr); }
  body[data-surface="jakarta-dashboard"] .city-preferences { justify-content:flex-end; flex-wrap:wrap; gap:4px; max-width:100%; }
  body[data-surface="jakarta-dashboard"] .city-navigation { justify-self:start; }
+ /* The button sits at the start of the bar here, so the drawer opens rightward from its left edge; right:0 pushed it off the screen. */
+ body[data-surface="jakarta-dashboard"] .city-navigation .sections { left:0; right:auto; }
  body[data-surface="jakarta-dashboard"] .masthead-clock .tz-city { display:none; }
  body[data-surface="jakarta-dashboard"] .source-status-popover { position:fixed; }
 }
