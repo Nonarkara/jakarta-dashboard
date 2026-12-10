@@ -1720,10 +1720,19 @@ function setupResponsiveControls() {
   }
   const shell = document.getElementById('atlas-watch-shell');
   if (shell) shell.open = false;
+  // A breakpoint can hide the focused control before the media event runs.
+  let observationHadFocus = false;
+  document.addEventListener('focusin', ({ target }) => {
+    observationHadFocus = Boolean(target.closest?.('.atlas-hud-details'));
+  });
+  document.addEventListener('pointerdown', ({ target }) => {
+    if (!target.closest?.('.atlas-hud-details')) observationHadFocus = false;
+  }, { passive: true });
   window.matchMedia('(max-width: 700px)').addEventListener('change', ({ matches }) => {
     const observation = document.querySelector('.atlas-hud-details');
     if (!observation) return;
-    const focused = observation.contains(document.activeElement);
+    const focused = observation.contains(document.activeElement)
+      || (observationHadFocus && document.activeElement === document.body && document.hasFocus());
     observation.open = !matches;
     if (focused) observation.querySelector(matches ? 'summary' : 'a')?.focus({ preventScroll: true });
   });

@@ -84,9 +84,9 @@ assert.ok((await page.locator('#atlas-observation-hud').innerText()).includes(wa
 await page.keyboard.press('Escape');
 assert.equal(await observation.evaluate(el=>!el.parentElement.open&&el===document.activeElement),true);
 await page.setViewportSize({width:1024,height:768});
-await page.locator('#atlas-observation-hud a').waitFor({state:'visible'});
+await page.waitForFunction(()=>document.activeElement.matches('#atlas-observation-hud a'));
 await page.setViewportSize({width:390,height:844});
-await page.waitForFunction(()=>document.querySelector('#atlas-observation-hud details')?.open===false);
+await page.waitForFunction(()=>document.activeElement.matches('#atlas-observation-hud summary')&&document.activeElement.parentElement.open===false);
 assert.equal(await menu.locator('[data-atlas-research]').getAttribute('href'),'/research?lang=en');
 await menu.locator('summary').first().press('Enter');
 await menu.locator('[data-atlas-research]').click();
