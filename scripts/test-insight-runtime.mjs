@@ -111,7 +111,7 @@ function boot() {
   const window = {
     location: { origin: 'https://atlas.test', href: 'https://atlas.test/', search: '' },
     parent: { postMessage() {} },
-    matchMedia: () => ({ matches: false }),
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
     __listeners: {},
     addEventListener(type, cb) { (this.__listeners[type] ??= []).push(cb); },
     dispatchEvent(ev) { for (const cb of this.__listeners[ev.type] || []) cb(ev); },
@@ -126,7 +126,7 @@ function boot() {
       body: element('body'), head: element('head'), referrer: '',
       getElementById: get,
       createElement: tag => { const node = element(tag); Object.defineProperty(node, 'id', { configurable: true, get() { return this._id ?? ''; }, set(v) { this._id = v; if (v) elements.set(v, node); } }); return node; },
-      querySelectorAll: s => (s === '[data-layer-toggle]' ? toggles : s === '[data-lens]' ? lenses : []),
+      querySelectorAll: s => (s === '[data-layer-toggle]' ? toggles : s === '.atlas-lenses button[data-lens]' ? lenses : []),
       querySelector: s => ['.atlas-map-wrap', '.atlas-menu-body', '#atlas-environment', '#atlas-data', '.atlas-footer', '#atlas-watch-shell', '#atlas-watch', '#atlas-inspect'].includes(s) ? get(s) : null,
       addEventListener() {},
     },

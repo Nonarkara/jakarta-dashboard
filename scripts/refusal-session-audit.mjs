@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 export async function auditRefusalSessions(browser,base){
 const context=await browser.newContext({viewport:{width:390,height:844}});
 let mode='primary429';
+let finishEnvironment;
+const environmentGate=new Promise(resolve=>{finishEnvironment=resolve;});
 const now=Date.now(),hour=Math.floor(now/3600000)*3600000;
 const hours=Array.from({length:30},(_,i)=>new Date(hour+i*3600000).toISOString());
 const model={available:true,checkedAt:new Date(now).toISOString(),requestedPoints:6,cellCount:6,spacingKm:150,hours,cells:[-8,-6,-4].flatMap(lat=>[104,108].map(lng=>({lat,lng,hours:hours.map(validAt=>({validAt,mslpHpa:1008,wind850Ms:8,wind850FromDeg:90}))})))};
@@ -14,6 +16,10 @@ await page.route('**/api/**',async route=>{const path=new URL(route.request().ur
  if(mode==='all429'||(mode==='primary429'&&path.endsWith('/synoptic'))||(mode==='aux429'&&path.endsWith('/haze-receptors'))||(mode==='fire429'&&path.endsWith('/fires')))return route.fulfill({status:429,headers:{'retry-after':'47','content-type':'application/json'},body:JSON.stringify({retryAfterSeconds:47})});
  if(mode==='ordinary503'&&path.endsWith('/synoptic'))return route.fulfill({status:503,contentType:'application/json',body:'{}'});
  if(mode==='watchReady'&&path.endsWith('/environment'))return route.fulfill({json:{products:[waterProduct],radar:{frames:[]}}});
+ if(mode==='emptyEnvironment'&&path.endsWith('/environment')){
+  await environmentGate;
+  return route.fulfill({json:{products:[],radar:{frames:[]}}});
+ }
  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(path.endsWith('/synoptic')?model:path.endsWith('/fires')?fires:{available:false})});});
 await page.goto(base+'/research?lang=en',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>document.querySelector('#live-caption')?.textContent.includes('rate limited'));
@@ -58,6 +64,17 @@ await page.locator('#atlas-language').click(); // the toggle names the other lan
 await page.waitForFunction(()=>document.getElementById('atlas-watch-request-status')?.textContent.includes('Permintaan dibatasi'));
 assert.deepEqual(await page.locator('.atlas-watch-grid strong').allInnerTexts(),Array(4).fill('Belum diambil'));
 console.log('PASS city watch: one visible aligned request reason, four compact values, bilingual repaint');
+await page.goto(base+'/atlas?lang=en&lens=radar',{waitUntil:'domcontentloaded'});
+await page.waitForFunction(()=>document.querySelector('#atlas-lens-body')?.textContent.includes('rate limited'));
+assert.doesNotMatch(await page.locator('#atlas-lens-body').textContent(),/NASA GIBS|observation time and legend/);
+mode='emptyEnvironment';
+await page.goto(base+'/atlas?lang=id&lens=water',{waitUntil:'domcontentloaded'});
+try {
+ await page.waitForFunction(()=>document.querySelector('#atlas-lens-body')?.textContent.includes('Memeriksa sumber citra'));
+} finally { finishEnvironment(); }
+await page.waitForFunction(()=>document.querySelector('#atlas-lens-body')?.textContent.includes('Area tanpa citra belum terverifikasi'));
+assert.doesNotMatch(await page.locator('#atlas-lens-body').textContent(),/NASA GIBS/);
+console.log('PASS imagery evidence: loading, empty and refused sources remain distinct');
 mode='watchReady';
 await page.goto(base+'/atlas?lang=en&lens=city',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>typeof environmentData!=='undefined'&&environmentData?.products?.length===1);

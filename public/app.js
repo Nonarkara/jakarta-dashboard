@@ -1358,7 +1358,8 @@ window.addEventListener("message", function (e) {
 });
 
 // Environmental products remain separate from unsurveyed flood reference sketches.
-let environmentData = null, rainfallData = null, rainfallRefusalText = null;
+const IMAGERY_LENSES = ['radar', 'cloud', 'water', 'recurring', 'night'];
+let environmentData, rainfallData = null, rainfallRefusalText = null;
 let environmentRequest = 0;
 let environmentTileError = false;
 function uiLanguage() { return window.AtlasLanguage?.language() || 'en'; }
@@ -1487,6 +1488,7 @@ async function refreshEnvironment(force) {
   // A refused request was never measured. It is not an unavailable source, and
   // the status must not tell the reader to reload a request that was refused.
   const refused = refusalFor('/api/atlas/environment');
+  if (IMAGERY_LENSES.includes(activeLens)) renderLensEvidence();
   if (!environmentData) { setToggleLabel('atlas-environment-status', refused || 'Environmental sources unavailable. Reload or refresh to retry.'); }
   await applyEnvironmentOverlay();
   if (!environmentData) setToggleLabel('atlas-environment-status', refused || 'Environmental sources unavailable. Reload or refresh to retry.');
@@ -2499,9 +2501,17 @@ function renderLensEvidence() {
       body.append(button);
     }
     if (!rainfallData?.points?.length) body.append(document.createTextNode(lensText('Rainfall unavailable. No zero rainfall is assumed.', 'Data hujan tidak tersedia. Tidak diasumsikan hujan nol.')));
+  } else if (activeLens === 'city') {
+    body.textContent = lensText('Building heights mix tagged measurements and derived estimates. Unknown heights stay flat. Explore Data & sources below.', 'Tinggi bangunan memadukan pengukuran bertag dan perkiraan turunan. Tinggi yang tidak diketahui tetap datar. Lihat Data & sumber di bawah.');
   } else {
     const product = selectedEnvironmentProduct();
-    body.textContent = activeLens === 'city' ? lensText('Building heights mix tagged measurements and derived estimates. Unknown heights stay flat. Explore Data & sources below.', 'Tinggi bangunan memadukan pengukuran bertag dan perkiraan turunan. Tinggi yang tidak diketahui tetap datar. Lihat Data & sumber di bawah.') : (product?.source || 'NASA GIBS') + ' · ' + lensText('See the observation time and legend in the map evidence panel.', 'Lihat waktu pengamatan dan legenda di panel bukti peta.');
+    if (product?.available && product.tiles?.length) {
+      body.textContent = product.source + ' · ' + lensText('See the observation time and legend in the map evidence panel.', 'Lihat waktu pengamatan dan legenda di panel bukti peta.');
+    } else {
+      body.textContent = refusalFor('/api/atlas/environment') || (environmentData === undefined
+        ? lensText('Checking the imagery source…', 'Memeriksa sumber citra…')
+        : lensText('Selected imagery unavailable. Areas without imagery are unverified.', 'Citra terpilih tidak tersedia. Area tanpa citra belum terverifikasi.'));
+    }
   }
 }
 const ALL_LENSES = ['city','waterways','traffic','arrival','exposure','confidence','green','coverage','rain','radar','cloud','water','recurring','air','haze','night'];
@@ -2642,7 +2652,7 @@ async function selectCityLens(lens, { moveCamera = true } = {}) {
     mapInstance.flyTo({center:[106.83,-6.20], zoom:9.6, pitch:0, bearing:0});
   } else if (lens === 'night') {
     mapInstance.flyTo({center:[106.83,-6.20], zoom:9, pitch:0, bearing:0});
-  } else if (['radar','cloud','water','recurring'].includes(lens)) {
+  } else if (IMAGERY_LENSES.includes(lens)) {
     if (moveCamera) mapInstance.flyTo({center:[106.83,-6.20], zoom:9.3, pitch:currentView === '2d' ? 0 : 35, bearing:0});
   } else flyToArea('sudirman-thamrin', {updateHash:false});
   renderLensEvidence();
