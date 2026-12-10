@@ -18,7 +18,7 @@ const stale=(v,age,now=Date.now())=>!v||!Number.isFinite(Date.parse(v))||now-Dat
 const unavailable=(endpoint)=>'<p class="note">'+esc((endpoint&&feedRefusals.has(endpoint)&&refusalModule?refusalModule.refusalMessage(feedRefusals.get(endpoint),(en,id)=>t(id,en)):null)||outageNote(endpoint)||t('Data tidak tersedia atau tidak lolos pemeriksaan.','Data unavailable or did not pass validation.'))+'</p>';
 // An outage names its feed and since when, so "Data 4/5" can be traced to the one that is down.
 const failedSince=new Map();
-function outageNote(endpoint){const path=String(endpoint||'').split('?')[0];const s=path&&SOURCE_DESCRIPTORS.find(x=>x.endpoint===path);if(!s)return null;const since=failedSince.get(path);return t(s.name[0]+': tidak tersedia'+(since?' sejak '+clockTime(since):'')+'.',s.name[1]+': unavailable'+(since?' since '+clockTime(since):'')+'.');}
+function outageNote(endpoint){const path=String(endpoint||'').split('?')[0];const s=path&&SOURCE_DESCRIPTORS.find(x=>x.endpoint===path);if(!s)return null;const since=failedSince.get(path);return t(s.name[0]+(since?': belum menjawab halaman ini sejak '+clockTime(since):': tidak tersedia')+'.',s.name[1]+(since?': no answer to this page since '+clockTime(since):': unavailable')+'.');}
 const alertsUrl=()=>'/api/jakarta/alerts';
 const evidence=(source,tier,stamp,label)=>'<p class="meta">'+esc(source)+' · '+esc(tier)+'<br>'+esc(label||t('Berlaku','Valid'))+': '+esc(date(stamp))+'</p>';
 const pendingMapMessages=[];
@@ -64,7 +64,7 @@ async function get(path){
  }
 }
 function applyLanguage(){
- document.documentElement.lang=lang;$('language').value=lang;
+ document.documentElement.lang=lang;
  document.querySelectorAll('[data-en]').forEach(el=>{if(!el.dataset.id)el.dataset.id=el.textContent;el.textContent=lang==='en'?el.dataset.en:el.dataset.id;});
  for(const attribute of ['aria-label','title','placeholder'])document.querySelectorAll('[data-en-'+attribute+']').forEach(el=>{const key='data-id-'+attribute;if(!el.hasAttribute(key))el.setAttribute(key,el.getAttribute(attribute)||'');el.setAttribute(attribute,lang==='en'?el.getAttribute('data-en-'+attribute):el.getAttribute(key));});
  document.querySelectorAll('[data-language-switch]').forEach(button=>{button.innerHTML='<span lang="'+(lang==='id'?'en':'id')+'">'+(button.id==='language-toggle'?(lang==='id'?'EN':'ID'):(lang==='id'?'English':'Bahasa Indonesia'))+'</span>';button.title=lang==='id'?'English':'Bahasa Indonesia';button.lang=lang;button.setAttribute('aria-label',t('Ganti bahasa ke Inggris','Switch to Bahasa Indonesia'));});
@@ -80,7 +80,12 @@ function applyLanguage(){
 }
 function renderWeather(){
  const points=weatherPoints(weatherData);
- $('weather-summary').innerHTML=points.length?points.map(p=>{const row=nextWeatherPoint(p,Date.now())||p.forecast.at(-1);return '<div class="reading"><div class="reading-top"><strong>'+esc(p.name)+'</strong><strong>'+num(row.temperatureC)+' °C</strong></div><p>'+esc(window.CivicLanguage.admin(p.kota,lang))+' · '+esc(lang==='id'?row.conditionId:row.conditionEn)+'</p>'+evidence('BMKG',t('prakiraan resmi','official forecast'),row.validAt)+'<p>'+t('Terbit','Issued')+': '+esc(date(row.issuedAt))+'</p></div>';}).join(''):unavailable('/api/jakarta/weather');
+ // Stations that share one forecast hour and issue time state them once, above
+ // the readings; a station that differs keeps its own envelope.
+ const rows=points.map(p=>({p,row:nextWeatherPoint(p,Date.now())||p.forecast.at(-1)}));
+ const shared=rows.every(r=>r.row.validAt===rows[0].row.validAt&&r.row.issuedAt===rows[0].row.issuedAt);
+ const envelope=row=>evidence('BMKG',t('prakiraan resmi','official forecast'),row.validAt)+'<p>'+t('Terbit','Issued')+': '+esc(date(row.issuedAt))+'</p>';
+ $('weather-summary').innerHTML=points.length?(shared?envelope(rows[0].row):'')+rows.map(({p,row})=>'<div class="reading"><div class="reading-top"><strong>'+esc(p.name)+'</strong><strong>'+num(row.temperatureC)+' °C</strong></div><p>'+esc(window.CivicLanguage.admin(p.kota,lang))+' · '+esc(lang==='id'?row.conditionId:row.conditionEn)+'</p>'+(shared?'':envelope(row))+'</div>').join(''):unavailable('/api/jakarta/weather');
  const value=$('forecast-location').value;
  $('forecast-location').innerHTML=points.map(p=>'<option value="'+esc(p.code)+'">'+esc(p.name+' · '+window.CivicLanguage.admin(p.kota,lang))+'</option>').join('');
  if(points.some(p=>p.code===value))$('forecast-location').value=value;
@@ -354,7 +359,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){clockZone
 document.addEventListener('click',event=>{const more=event.target.closest('.warning-more');if(more){const open=more.closest('.warning').classList.toggle('open');more.setAttribute('aria-expanded',String(open));more.textContent=open?t('Ringkas','Show less'):t('Baca lengkap','Read in full');return;}});
 document.addEventListener('click',event=>{if(event.target.closest('[data-language-switch]')){document.querySelector('.city-controls').open=false;changeLanguage(lang==='id'?'en':'id');}});
 function changeLanguage(value){lang=value;try{localStorage.setItem('jakarta-dashboard-lang',lang);localStorage.setItem('jakarta-atlas-language',lang);}catch{}const u=new URL(location.href);u.searchParams.set('lang',lang);history.replaceState(null,'',u);applyLanguage();refresh();}
-$('language').addEventListener('change',()=>changeLanguage($('language').value)); // axiom-audit-ignore honesty -- Optional local preference persistence; current controls and source values remain available with explicit defaults.
 $('basemap').addEventListener('change',()=>send({type:'atlas:setBasemap',bas:$('basemap').value}));
 $('refresh').addEventListener('click',refresh);$('forecast-location').addEventListener('change',renderForecast);$('route-search').addEventListener('input',renderTransit);$('civic-search').addEventListener('input',renderCivic);$('civic-kind').addEventListener('change',loadCivic);
 $('route-results').addEventListener('click',e=>{const b=e.target.closest('[data-route]');if(b)selectRoute(b.dataset.route);});

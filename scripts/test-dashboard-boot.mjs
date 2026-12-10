@@ -50,7 +50,7 @@ console.log('PASS earthquake rows: verbatim under a label, no row for "-" or emp
   assert.match(note, /BMKG peringatan: tidak tersedia\./, 'the outage names the feed: ' + note);
   vm.runInContext("failedSince.set('/api/jakarta/alerts', Date.parse('2026-12-09T07:05:00Z'))", context);
   const since = vm.runInContext("unavailable('/api/jakarta/alerts?lang=id')", context);
-  assert.match(since, /BMKG peringatan: tidak tersedia sejak 14[.:]05 WIB\./, 'and since when, in WIB: ' + since);
+  assert.match(since, /BMKG peringatan: belum menjawab halaman ini sejak 14[.:]05 WIB\./, 'and since when, in WIB: ' + since);
   assert.match(vm.runInContext("unavailable()", context), /Data tidak tersedia/, 'a block with no feed keeps the generic note');
   console.log('PASS outage notes name the feed and the time it went down');
 }
@@ -60,14 +60,14 @@ console.log('PASS earthquake rows: verbatim under a label, no row for "-" or emp
 // detect a repair that deletes its inputs or breaks a disclosure's tag.
 const html=readFileSync(new URL('../public/dashboard.html',import.meta.url),'utf8');
 function dashboardMarkup(markup){
- const required=['language','atlas-theme','city-navigation','source-status','source-status-line','source-status-overview','source-status-rows','refresh','map-heading','map-status','city-map','basemap','clear-overlay'];
+ const required=['atlas-theme','city-navigation','source-status','source-status-line','source-status-overview','source-status-rows','refresh','map-heading','map-status','city-map','basemap','clear-overlay'];
  for(const id of required)assert.equal((markup.match(new RegExp(' id="'+id+'"','g'))||[]).length,1,'one required controller node: '+id);
  assert.equal((markup.match(/<header\b[^>]*class="masthead"/g)||[]).length,1,'one source-owned masthead');
  assert.match(markup,/<details id="city-navigation"/,'Menu is a native disclosure');
  assert.doesNotMatch(markup,/class="city-version"/,'the version lives in the footer only, not beside JKTx');
 }
 dashboardMarkup(html);
-for(const id of ['language','source-status','map-status'])assert.throws(()=>dashboardMarkup(html.replace(' id="'+id+'"','')),/required controller node/,'deleted controller node must fail');
+for(const id of ['source-status','map-status'])assert.throws(()=>dashboardMarkup(html.replace(' id="'+id+'"','')),/required controller node/,'deleted controller node must fail');
 assert.throws(()=>dashboardMarkup(html.replace('<details id="city-navigation"','<nav id="city-navigation"')),/native disclosure/);
 assert.throws(()=>dashboardMarkup(html.replace('<main>','<header class="masthead"></header><main>')),/source-owned masthead/,'a real duplicate is refused at its source, not deleted at runtime');
 console.log('PASS dashboard DOM contract: single header, valid Menu and all controller/source/map controls retained; original removals falsified');
