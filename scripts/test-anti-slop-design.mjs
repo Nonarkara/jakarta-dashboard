@@ -136,7 +136,11 @@ console.log('PASS anti-slop contracts, preserved visuals, independent loading, t
     assert.ok(found, `the rail states ${prop} for ${sel}`);
     return found;
   };
-  const px = (body, prop) => { const m = body.match(new RegExp(`${prop}\\s*:\\s*(\\d+)px`)); return m ? +m[1] : null; };
+  // Sizes are named tokens now (jakarta-design.css :root); resolve a token to
+  // its first (root) definition so the ranks are still compared in px.
+  const token = {};
+  for (const m of css.matchAll(/(--type-[a-z]+)\s*:\s*(\d+)px/g)) if (!(m[1] in token)) token[m[1]] = +m[2];
+  const px = (body, prop) => { const m = body.match(new RegExp(`${prop}\\s*:\\s*(?:(\\d+)px|var\\((--type-[a-z]+)\\))`)); return m ? (m[1] ? +m[1] : token[m[2]] ?? null) : null; };
 
   const title = rule('.synoptic-title', 'font-size');
   const facts = px(rule('.synoptic-facts', 'font-size'), 'font-size');
@@ -231,8 +235,8 @@ console.log('PASS anti-slop contracts, preserved visuals, independent loading, t
   assert.ok(!link.closest, 'the link is built directly, not inherited from a collapsed control');
   const drawer = tools.children.find((n) => n.tagName === 'DETAILS');
   assert.ok(drawer, 'the existing evidence drawer still ships beside it');
-  assert.equal(link.textContent, 'Research & method', 'the research page has exactly one name');
-  assert.match(read('public/translations.js'), /"Research & method": "Riset & metode"/, 'the research link is translated');
+  assert.equal(link.textContent, 'Research', 'the research page has exactly one name');
+  assert.match(read('public/translations.js'), /"Research": "Riset"/, 'the research link is translated');
   console.log('PASS the atlas mounts a research door beside the evidence drawer, in both languages');
 }
 
@@ -325,13 +329,13 @@ console.log('PASS anti-slop contracts, preserved visuals, independent loading, t
   const ceiling = (label, n, max) => assert.ok(n <= max,
     `${label}: ${n} is above the ceiling of ${max}. Use a token instead, or remove one elsewhere.`);
   const sizes = new Set(values('font-size').filter((v) => !v.startsWith('var(')));
-  ceiling('distinct literal font-size values', sizes.size, 11);
+  ceiling('distinct literal font-size values (sizes are named in jakarta-design.css :root; only 0 may stay literal)', sizes.size, 1);
   const layers = new Set(values('z-index').filter((v) => /^-?\d+$/.test(v)));
-  ceiling('distinct literal z-index values', layers.size, 22);
+  ceiling('distinct literal z-index values (layers are named in jakarta-design.css :root)', layers.size, 0);
   ceiling('!important declarations', (all.match(/!important/g) || []).length, 28);
   const looseHex = sheets.filter(([f]) => f.endsWith('.css'))
     .map(([, s]) => s.replace(/[^{}]*(:root|\[data-theme)[^{}]*\{[^{}]*\}/g, ''))
     .join('\n').match(/#[0-9a-fA-F]{3,8}\b/g) || [];
   ceiling('hex colours outside the token blocks', looseHex.length, 11);
-  console.log(`PASS house law across public/: radius 0, no gradient, no drop shadow, token fonts only, no emoji; ceilings font-size ${sizes.size}/11, z-index ${layers.size}/22, !important ${(all.match(/!important/g) || []).length}/28, loose hex ${looseHex.length}/11`);
+  console.log(`PASS house law across public/: radius 0, no gradient, no drop shadow, token fonts only, no emoji; ceilings font-size ${sizes.size}/1, z-index ${layers.size}/0, !important ${(all.match(/!important/g) || []).length}/28, loose hex ${looseHex.length}/11`);
 }

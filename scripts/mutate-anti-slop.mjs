@@ -55,14 +55,14 @@ const MUTANTS = [
   {
     name: 'the research door loses its Indonesian name',
     file: 'public/translations.js',
-    from: '"Research & method": "Riset & metode",',
+    from: '"Research": "Riset",',
     to: '',
     expect: /the research link is translated|AssertionError/,
   },
   {
     name: 'the page adopts a second name for the research page',
     file: 'public/atlas-layout.js',
-    from: "researchLink.textContent = 'Research & method';",
+    from: "researchLink.textContent = 'Research';",
     to: "researchLink.textContent = 'The science bit';",
     expect: /the research page has exactly one name|AssertionError/,
   },

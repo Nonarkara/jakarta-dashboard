@@ -14,6 +14,33 @@
   font-weight: 200 900;
   font-display: swap;
 }
+/* Layer order, named once. Every z-index in the product reads one of these;
+   the values are the ones that shipped, so the stacking did not change when
+   the names arrived. Lower draws under higher. */
+:root {
+  --z-raise: 1;
+  --z-research-bar: 2;
+  --z-map-control: 5;
+  --z-map-watch: 6;
+  --z-map-control-open: 8;
+  --z-skip: 10;
+  --z-map-note: 12;
+  --z-dashboard-utilities: 20;
+  --z-map-detail: 25;
+  --z-map-popover: 30;
+  --z-map-panel: 40;
+  --z-atlas-watch: 42;
+  --z-page-tools: 44;
+  --z-layers-open: 45;
+  --z-lens-popup-embedded: 46;
+  --z-map-loading: 50;
+  --z-lens-evidence: 60;
+  --z-menu: 65;
+  --z-dashboard-nav: 70;
+  --z-status-popover: 90;
+  --z-atlas-skip: 100;
+  --z-toast: 1000;
+}
 :root {
   --bg: #081c2d;
   --bg-raised: #0d2b3f;
@@ -36,6 +63,19 @@
   --type-body: 13px;
   --type-note: 11px;
   --type-title: 20px;
+  /* The fixed type scale, named once: every literal size reads one of these.
+     --type-note and --type-body above step up on phones (600px rule below);
+     these do not, so naming them changed no rendered size. */
+  --type-micro: 10px;
+  --type-caption: 11px;
+  --type-small: 12px;
+  --type-text: 13px;
+  --type-ui: 14px;
+  --type-reading: 15px;
+  --type-field: 16px;
+  --type-lead: 18px;
+  --type-heading: 22px;
+  --type-display: 26px;
 }
 :root[data-theme="light"] {
   --bg: #f5f8f6;
@@ -151,7 +191,7 @@ body[data-surface="jakarta-dashboard"] .sections a { padding: 8px; font-size: va
 }
 .city-controls[open] > summary { color: var(--accent); }
 body[data-surface="jakarta-dashboard"] .utilities {
-  position: absolute; z-index: 20; right: 0; top: 48px;
+  position: absolute; z-index: var(--z-dashboard-utilities); right: 0; top: 48px;
   display: grid; gap: 12px; width: min(280px, calc(100vw - 24px));
   padding: 16px; background: var(--bg-raised); border: 1px solid var(--line);
 }
@@ -312,20 +352,20 @@ body.atlas-embedded.atlas-showcase .atlas-page > .atlas-map-wrap {
   height: auto; min-height: 0; min-width: 0;
 }
 body.atlas-embedded .atlas-lenses { min-height: 0; }
-body.atlas-embedded .atlas-lenses button { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+body.atlas-embedded .atlas-lenses button { min-height: 32px; padding: 4px 10px; font-size: var(--type-small); }
 body.atlas-embedded .atlas-lens-story { display: block; padding: 0 8px; min-height: 0; }
 body.atlas-embedded #atlas-lens-evidence { position: relative; width: fit-content; }
-body.atlas-embedded #atlas-lens-evidence > summary { min-height: 26px; padding: 3px 0; font-size: 11px; }
+body.atlas-embedded #atlas-lens-evidence > summary { min-height: 26px; padding: 3px 0; font-size: var(--type-caption); }
 body.atlas-embedded .atlas-lens-context { display: none; }
 body.atlas-embedded #atlas-lens-evidence[open] .atlas-lens-context {
   display: block; position: absolute; top: 28px; left: 0;
   width: min(480px, calc(100vw - 24px)); background: var(--bg-raised);
-  border: 1px solid var(--line); padding: 8px; z-index: 46;
+  border: 1px solid var(--line); padding: 8px; z-index: var(--z-lens-popup-embedded);
 }
-body.atlas-embedded .atlas-lens-context > * { display: block; font-size: 12px; }
+body.atlas-embedded .atlas-lens-context > * { display: block; font-size: var(--type-small); }
 body.atlas-embedded #atlas-lens-body { top: 90px; left: 0; right: auto; padding: 10px; }
-.atlas-embedded-drawer { position: absolute; z-index: 40; top: 8px; right: 48px; max-width: calc(100% - 64px); margin: 0; }
-.atlas-embedded-drawer > summary { min-height: 32px; padding: 6px 10px; cursor: pointer; border: 1px solid var(--line); background: var(--bg); font-size: 12px; }
+.atlas-embedded-drawer { position: absolute; z-index: var(--z-map-panel); top: 8px; right: 48px; max-width: calc(100% - 64px); margin: 0; }
+.atlas-embedded-drawer > summary { min-height: 32px; padding: 6px 10px; cursor: pointer; border: 1px solid var(--line); background: var(--bg); font-size: var(--type-small); }
 .atlas-embedded-drawer[open] { left: 8px; right: 48px; }
 /* Two page-level doors share the corner the drawer already occupied. The row
    is absolutely positioned, so it adds no height and the map keeps every pixel
@@ -333,7 +373,7 @@ body.atlas-embedded #atlas-lens-body { top: 90px; left: 0; right: auto; padding:
    anchors to the row's right edge. z-index 44 clears the city-watch overlay
    (42) — at 40 this row rendered visibly but was not clickable — and still
    sits under the loading veil (50) and the lens panel (65). */
-.atlas-page-tools { position: absolute; z-index: 44; top: 8px; right: 48px; max-width: calc(100% - 64px); display: flex; gap: 6px; align-items: flex-start; }
+.atlas-page-tools { position: absolute; z-index: var(--z-page-tools); top: 8px; right: 48px; max-width: calc(100% - 64px); display: flex; gap: 6px; align-items: flex-start; }
 .atlas-page-tools > .atlas-embedded-drawer { position: relative; right: auto; max-width: none; }
 .atlas-page-tools > .atlas-embedded-drawer[open] { position: relative; right: auto; left: auto; width: auto; max-width: none; }
 /* The opened drawer hangs BELOW the row of doors, not on top of it. It used
@@ -353,7 +393,7 @@ body.atlas-embedded #atlas-lens-body { top: 90px; left: 0; right: auto; padding:
 .atlas-page-tools > .atlas-watch .atlas-watch-shell { margin: 0; padding: 0; border: 0; }
 .atlas-page-tools > .atlas-watch .atlas-watch-shell > summary { display: inline-flex; align-items: center; min-height: 32px; padding: 6px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 500 12px/1.4 var(--font-sans); cursor: pointer; white-space: nowrap; }
 .atlas-page-tools > .atlas-watch .atlas-watch-shell > summary:hover, .atlas-page-tools > .atlas-watch .atlas-watch-shell > summary:focus-visible { border-color: var(--amber); color: var(--amber); }
-.atlas-page-tools > .atlas-watch .atlas-watch-content { position: absolute; top: 100%; right: 0; left: auto; width: min(360px, calc(100vw - 16px)); max-height: 60svh; overflow: auto; border: 1px solid var(--line); background: var(--bg); z-index: 50; }
+.atlas-page-tools > .atlas-watch .atlas-watch-content { position: absolute; top: 100%; right: 0; left: auto; width: min(360px, calc(100vw - 16px)); max-height: 60svh; overflow: auto; border: 1px solid var(--line); background: var(--bg); z-index: var(--z-map-loading); }
 .atlas-research-link { min-height: 32px; display: inline-flex; align-items: center; padding: 6px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 500 12px/1.4 var(--font-sans); text-decoration: none; white-space: nowrap; }
 .atlas-research-link:hover, .atlas-research-link:focus-visible { border-color: var(--amber); color: var(--amber); }
 .atlas-embedded-evidence { background: var(--bg); border: 1px solid var(--line); max-height: calc(100vh - 130px); overflow: auto; padding: 8px; }
@@ -363,7 +403,7 @@ body.atlas-embedded .atlas-embedded-evidence .atlas-data,
 body.atlas-embedded .atlas-embedded-evidence .atlas-footer { padding: 8px; }
 body.atlas-embedded .atlas-areas { bottom: 26px; }
 body.atlas-embedded .atlas-panel-summary { min-height: 32px; padding: 6px 10px; }
-body.atlas-embedded #atlas-flyover-btn { min-height: 32px; padding: 6px 10px; font-size: 11px; }
+body.atlas-embedded #atlas-flyover-btn { min-height: 32px; padding: 6px 10px; font-size: var(--type-caption); }
 /* Dense readings retain every source, tier and date. */
 body[data-surface="jakarta-dashboard"] { line-height: 1.35; }
 body[data-surface="jakarta-dashboard"] .panel { padding: 10px; }
@@ -378,13 +418,13 @@ body[data-surface="jakarta-dashboard"] .warning p { line-height: 1.4; }
 body[data-surface="jakarta-dashboard"] .map-actions { padding: 3px 8px; gap: 4px 8px; }
 body[data-surface="jakarta-dashboard"] .map-actions label { display: flex; align-items: center; gap: 6px; }
 body[data-surface="jakarta-dashboard"] .map-actions button,
-body[data-surface="jakarta-dashboard"] .map-actions select { min-height: 30px; padding: 3px 8px; font-size: 12px; }
-body[data-surface="jakarta-dashboard"] .map-panel > .note { padding: 2px 8px 4px; margin: 0; font-size: 11px; }
+body[data-surface="jakarta-dashboard"] .map-actions select { min-height: 30px; padding: 3px 8px; font-size: var(--type-small); }
+body[data-surface="jakarta-dashboard"] .map-panel > .note { padding: 2px 8px 4px; margin: 0; font-size: var(--type-caption); }
 body[data-surface="jakarta-dashboard"] .detail-section { padding: 14px; }
 body[data-surface="jakarta-dashboard"] .workspace { align-items: start; }
 body[data-surface="jakarta-dashboard"] #city-map { height: clamp(420px, calc(100svh - 140px), 820px); }
 @media (min-width: 1200px) {
-  body[data-surface="jakarta-dashboard"] .workspace { grid-template-columns: 220px minmax(0, 1fr) 270px; }
+  body[data-surface="jakarta-dashboard"] .workspace { grid-template-columns: clamp(176px, 14vw, 200px) minmax(0, 1fr) clamp(216px, 17.4vw, 250px); }
   body[data-surface="jakarta-dashboard"] .panel { max-height: none; overflow: visible; }
 }
 @media (pointer: coarse) {
@@ -470,7 +510,7 @@ body[data-surface="jakarta-dashboard"] .modal-content > .panel { height: auto; m
 .modal-toolbar [data-language-switch]{margin-inline-start:auto;font-size:var(--type-note);white-space:nowrap}.modal-toolbar{gap:8px}
 
 /* Embedded evidence has one bounded popup: context and body cannot overlap. */
-body.atlas-embedded .atlas-lens-popup { position:absolute; top:28px; left:0; width:min(520px,calc(100vw - 32px)); max-height:55svh; overflow:auto; z-index:46; background:var(--bg); border:1px solid var(--line); }
+body.atlas-embedded .atlas-lens-popup { position:absolute; top:28px; left:0; width:min(520px,calc(100vw - 32px)); max-height:55svh; overflow:auto; z-index:var(--z-lens-popup-embedded); background:var(--bg); border:1px solid var(--line); }
 body.atlas-embedded #atlas-lens-evidence[open] .atlas-lens-popup .atlas-lens-context { position:static; width:auto; padding:8px; border:0; border-bottom:1px solid var(--line); }
 body.atlas-embedded #atlas-lens-evidence .atlas-lens-popup #atlas-lens-body { position:static; width:auto; max-height:none; overflow:visible; padding:10px; border:0; }
 body.atlas-embedded[data-lens="arrival"] #atlas-lens-evidence[open] .atlas-lens-popup .atlas-lens-context { display:none; }
@@ -484,7 +524,7 @@ body.atlas-workbench .atlas-page { height:100%; min-height:0; display:grid; grid
 body.atlas-workbench.atlas-embedded .atlas-page { grid-template-rows:minmax(var(--atlas-lenses-row),auto) minmax(0,1fr); }
 body.atlas-workbench .atlas-header { padding:2px 8px; display:flex; gap:8px; flex-wrap:nowrap; min-height:0; }
 body.atlas-workbench .atlas-header-meta { display:block; min-width:0; flex:1; }
-body.atlas-workbench .atlas-title { font-size:14px; margin:0; line-height:1; white-space:nowrap; }
+body.atlas-workbench .atlas-title { font-size:var(--type-ui); margin:0; line-height:1; white-space:nowrap; }
 body.atlas-workbench .atlas-title::before { width:20px; height:24px; margin-right:4px; }
 body.atlas-workbench .atlas-header-nav { display:flex; gap:6px; flex:none; width:auto; }
 body.atlas-workbench .atlas-header-nav > .atlas-theme-control { display:flex; flex-direction:row; gap:0; font-size:0; }
@@ -498,12 +538,12 @@ body.atlas-workbench .atlas-header-nav > .atlas-theme-control { display:flex; fl
    below it. Measured on the deployed build at 768, 1024 and 1440px. The band
    now grows rather than crops (see the minmax() above), and these two
    controls are the size of their labels. */
-body.atlas-workbench .atlas-header-nav > .atlas-theme-control select { width:auto; padding:2px 4px; min-height:24px; font-size:12px; }
+body.atlas-workbench .atlas-header-nav > .atlas-theme-control select { width:auto; padding:2px 4px; min-height:24px; font-size:var(--type-small); }
 body.atlas-workbench .atlas-menu { margin:0; align-self:center; }
-body.atlas-workbench .atlas-menu > summary { min-height:24px; padding:2px 8px; font-size:12px; }
-body.atlas-workbench .atlas-menu-body { z-index:65; width:min(360px,calc(100vw - 16px)); }
+body.atlas-workbench .atlas-menu > summary { min-height:24px; padding:2px 8px; font-size:var(--type-small); }
+body.atlas-workbench .atlas-menu-body { z-index:var(--z-menu); width:min(360px,calc(100vw - 16px)); }
 body.atlas-workbench .atlas-lens-story { display:none; }
-.atlas-map-loading.is-unavailable { z-index:1; pointer-events:none; padding:12px; text-align:center; }
+.atlas-map-loading.is-unavailable { z-index:var(--z-raise); pointer-events:none; padding:12px; text-align:center; }
 /* The strip scrolls past the viewport edge, so the last lens was cut mid-word
    with no sign that more existed. Scroll shadows on ::before/::after were tried
    and never showed: an absolute child of a scroller rides away with the content.
@@ -515,9 +555,9 @@ body.atlas-workbench .atlas-lens-bar { display:flex; min-width:0; min-height:0; 
 body.atlas-workbench .atlas-lens-bar > .atlas-lenses { flex:1 1 auto; min-width:0; }
 body.atlas-workbench .atlas-lenses { min-height:0; align-items:center; gap:0; position:relative; }
 body.atlas-workbench .atlas-lens-bar > .lens-scroll { flex:none; display:flex; border-block:1px solid var(--line-bright); background:var(--bg); }
-body.atlas-workbench .atlas-lenses button { min-height:30px; padding:4px 8px; font-size:12px; }
-body.atlas-workbench #atlas-lens-evidence { position:sticky; left:0; order:-1; flex:none; background:var(--bg); z-index:60; margin:0; border:0; padding:0; }
-body.atlas-workbench #atlas-lens-evidence > summary { display:flex; align-items:center; min-height:30px; padding:4px 8px; font-size:12px; white-space:nowrap; cursor:pointer; border-right:1px solid var(--line); }
+body.atlas-workbench .atlas-lenses button { min-height:30px; padding:4px 8px; font-size:var(--type-small); }
+body.atlas-workbench #atlas-lens-evidence { position:sticky; left:0; order:-1; flex:none; background:var(--bg); z-index:var(--z-lens-evidence); margin:0; border:0; padding:0; }
+body.atlas-workbench #atlas-lens-evidence > summary { display:flex; align-items:center; min-height:30px; padding:4px 8px; font-size:var(--type-small); white-space:nowrap; cursor:pointer; border-right:1px solid var(--line); }
 /* The map is the product. At 520px this popup covered 22.6% of the map and sat
    hard against the lens row, so it read as the screen rather than as evidence
    about it. Narrower, and dropped clear of the row so the top-left of the map -
@@ -528,14 +568,14 @@ body.atlas-workbench #atlas-lens-evidence > summary { display:flex; align-items:
    (flood monitoring carries 1812px) from swallowing a tall screen.
    MSH: zero gradients. The fade mask is replaced by a bottom border + padding
    strategy; the content simply scrolls and the last line sits on its padding. */
-body.atlas-workbench .atlas-lens-popup { position:fixed; top:max(calc(var(--atlas-header-row) + var(--atlas-lenses-row) + 56px), calc(var(--atlas-map-top, 0px) + 4px)); left:8px; width:min(240px,calc(100vw - 16px)); max-height:min(84svh,calc(100svh - 208px)); overflow:auto; z-index:65; border:1px solid var(--line); background:var(--bg); padding-bottom:26px; }
+body.atlas-workbench .atlas-lens-popup { position:fixed; top:max(calc(var(--atlas-header-row) + var(--atlas-lenses-row) + 56px), calc(var(--atlas-map-top, 0px) + 4px)); left:8px; width:min(240px,calc(100vw - 16px)); max-height:min(84svh,calc(100svh - 208px)); overflow:auto; z-index:var(--z-menu); border:1px solid var(--line); background:var(--bg); padding-bottom:26px; }
 body.atlas-workbench.atlas-embedded .atlas-lens-popup { top:var(--atlas-lenses-row); }
 body.atlas-workbench #atlas-lens-evidence[open] .atlas-lens-popup .atlas-lens-context { display:block; position:static; width:auto; padding:8px; border:0; border-bottom:1px solid var(--line); background:var(--bg-raised); }
-body.atlas-workbench .atlas-lens-context > * { display:block; font-size:12px; }
+body.atlas-workbench .atlas-lens-context > * { display:block; font-size:var(--type-small); }
 body.atlas-workbench #atlas-lens-evidence .atlas-lens-popup #atlas-lens-body { position:static; width:auto; max-height:none; overflow:visible; padding:10px; border:0; }
 body.atlas-workbench[data-lens="arrival"] #atlas-lens-evidence[open] .atlas-lens-popup .atlas-lens-context { display:none; }
 body.atlas-workbench .atlas-map-wrap { height:auto; min-height:0; }
-body.atlas-workbench .atlas-watch { top:8px; right:8px; left:auto; width:auto; border:0; background:transparent; z-index:42; }
+body.atlas-workbench .atlas-watch { top:8px; right:8px; left:auto; width:auto; border:0; background:transparent; z-index:var(--z-atlas-watch); }
 body.atlas-workbench .atlas-watch-shell { margin:0; padding:0; border:0; }
 body.atlas-workbench .atlas-watch-shell > summary { display:block; min-height:30px; padding:4px 8px; background:var(--bg); }
 body.atlas-workbench .atlas-watch-content { position:absolute; right:0; top:100%; width:min(360px,calc(100vw - 16px)); max-height:60svh; overflow:auto; border:1px solid var(--line); background:var(--bg); }
@@ -552,26 +592,26 @@ body.atlas-workbench .atlas-menu-body .atlas-watch-content, body.atlas-workbench
 body.atlas-workbench .atlas-layers { top:8px; width:auto; padding:0 8px; font-family:var(--font-sans); }
 body.atlas-workbench .atlas-layers:has(details[open]) { width:min(250px,calc(100vw - 72px)); max-height:60svh; overflow:auto; }
 body.atlas-workbench .atlas-panel-summary { min-height:30px; gap:6px; }
-body.atlas-workbench .atlas-panel-summary .atlas-eyebrow { margin:0; font-family:var(--font-sans); letter-spacing:0; text-transform:none; font-size:12px; }
+body.atlas-workbench .atlas-panel-summary .atlas-eyebrow { margin:0; font-family:var(--font-sans); letter-spacing:0; text-transform:none; font-size:var(--type-small); }
 body.atlas-workbench .atlas-quick { padding:0 8px; max-height:55svh; }
 body.atlas-workbench .atlas-quick-details { min-width:0; }
-body.atlas-workbench .atlas-quick-heading { font-size:11px; }
+body.atlas-workbench .atlas-quick-heading { font-size:var(--type-caption); }
 body.atlas-workbench .atlas-observation-hud { top:48px; }
 body.atlas-workbench .atlas-embedded-drawer { right:8px; }
 body.atlas-workbench .atlas-embedded-drawer > summary { min-height:30px; padding:4px 8px; }
 body.atlas-workbench .atlas-page-tools { right:8px; }
-body.atlas-workbench .atlas-page-tools > .atlas-watch .atlas-watch-shell > summary { min-height:30px; padding:4px 8px; font-size:12px; }
+body.atlas-workbench .atlas-page-tools > .atlas-watch .atlas-watch-shell > summary { min-height:30px; padding:4px 8px; font-size:var(--type-small); }
 body.atlas-workbench .atlas-research-link { min-height:30px; padding:4px 8px; }
 body.atlas-workbench .water-scenario-location { bottom:76px; }
 body.atlas-workbench .maplibregl-ctrl-group button { width:30px; height:30px; min-width:30px; min-height:30px; }
-body.atlas-workbench .maplibregl-ctrl-attrib { font-size:10px; }
+body.atlas-workbench .maplibregl-ctrl-attrib { font-size:var(--type-micro); }
 body.atlas-workbench .maplibregl-ctrl-attrib-button { min-width:30px; min-height:30px; }
 
 /* Dashboard masthead and tools use the same density. */
 body[data-surface="jakarta-dashboard"] .masthead { padding:0 8px; gap:6px; }
 body[data-surface="jakarta-dashboard"] .city-brand { height:36px; gap:4px; }
 body[data-surface="jakarta-dashboard"] .city-brand-icon { width:22px; height:28px; background-size:auto 34px; }
-body[data-surface="jakarta-dashboard"] .city-brand-wordmark { font-size:22px; }
+body[data-surface="jakarta-dashboard"] .city-brand-wordmark { font-size:var(--type-heading); }
 .city-navigation { margin:0; padding:0; border:0; min-width:0; }
 .city-navigation > summary { display:none; }
 body[data-surface="jakarta-dashboard"] .sections a, body[data-surface="jakarta-dashboard"] .sections button { min-height:34px; padding:4px 6px; }
@@ -581,19 +621,19 @@ body[data-surface="jakarta-dashboard"] .utilities .map-actions { display:grid; g
 body[data-surface="jakarta-dashboard"] .utilities .map-actions label, body[data-surface="jakarta-dashboard"] .utilities .map-actions a { grid-column:1/-1; }
 body[data-surface="jakarta-dashboard"] .utilities .map-actions label { display:grid; grid-template-columns:auto minmax(0,1fr); }
 body[data-surface="jakarta-dashboard"] .map-panel { position:relative; grid-template-rows:18px minmax(0,1fr); }
-body[data-surface="jakarta-dashboard"] .map-heading { padding:1px 8px; font-size:11px; }
-body[data-surface="jakarta-dashboard"] .map-heading h2 { font-size:11px; }
+body[data-surface="jakarta-dashboard"] .map-heading { padding:1px 8px; font-size:var(--type-caption); }
+body[data-surface="jakarta-dashboard"] .map-heading h2 { font-size:var(--type-caption); }
 body[data-surface="jakarta-dashboard"] .map-heading .eyebrow { display:none; }
-body[data-surface="jakarta-dashboard"] .map-panel > .note { position:absolute; top:62px; left:130px; right:60px; z-index:12; background:var(--bg-raised); border:1px solid var(--line); padding:4px 6px; }
+body[data-surface="jakarta-dashboard"] .map-panel > .note { position:absolute; top:62px; left:130px; right:60px; z-index:var(--z-map-note); background:var(--bg-raised); border:1px solid var(--line); padding:4px 6px; }
 body[data-surface="jakarta-dashboard"] .map-panel > .note[hidden] { display:none; }
-@media(max-width:1000px) {
+@media(max-width:1199px) {
  body[data-surface="jakarta-dashboard"] .masthead { grid-template-columns:auto minmax(0,1fr) auto; }
  .city-navigation { grid-column:2; grid-row:1; position:relative; justify-self:end; }
  .city-navigation > summary { display:block; min-height:36px; padding:8px; cursor:pointer; }
  /* Anchor the drawer to the trigger's trailing edge and cap it with the inline
     space the viewport actually has. Anchoring at left:0 let a min-width panel
     start at the trigger and end past the viewport at 390px. */
- body[data-surface="jakarta-dashboard"] .city-navigation .sections { position:absolute; top:100%; right:0; width:min(180px,calc(100vw - 16px)); max-height:70svh; overflow:auto; display:grid; z-index:70; background:var(--bg-raised); border:1px solid var(--line); }
+ body[data-surface="jakarta-dashboard"] .city-navigation .sections { position:absolute; top:100%; right:0; width:min(180px,calc(100vw - 16px)); max-height:70svh; overflow:auto; display:grid; z-index:var(--z-dashboard-nav); background:var(--bg-raised); border:1px solid var(--line); }
  body[data-surface="jakarta-dashboard"] .city-navigation .sections > * { min-height:32px; padding:4px 12px; display:flex; align-items:center; justify-content:flex-start; text-align:left; }
  .city-preferences { grid-column:3; grid-row:1; }
  body[data-surface="jakarta-dashboard"] .map-panel > .note { left:8px; top:100px; }
@@ -636,10 +676,10 @@ body.atlas-workbench .atlas-watch { overflow:visible; max-height:none; }
     what the band honestly has, and it clears the 24px floor. */
  body[data-surface="jakarta-dashboard"] .city-brand { height:auto; min-height:21px; align-self:stretch; }
  body[data-surface="jakarta-dashboard"] .city-brand-icon { width:16px; height:20px; background-size:auto 24px; }
- body[data-surface="jakarta-dashboard"] .city-brand-wordmark { font-size:18px; }
+ body[data-surface="jakarta-dashboard"] .city-brand-wordmark { font-size:var(--type-lead); }
  body[data-surface="jakarta-dashboard"] .language-toggle,
  body[data-surface="jakarta-dashboard"] .city-controls > summary,
- body[data-surface="jakarta-dashboard"] .city-navigation > summary { display:flex; align-items:center; height:21px; min-height:21px; padding:0 6px; font-size:12px; line-height:19px; }
+ body[data-surface="jakarta-dashboard"] .city-navigation > summary { display:flex; align-items:center; height:21px; min-height:21px; padding:0 6px; font-size:var(--type-small); line-height:19px; }
  body[data-surface="jakarta-dashboard"] .utilities { top:100%; }
 }
 
@@ -657,7 +697,7 @@ body.atlas-workbench .atlas-quick { padding:0 4px; }
 body.atlas-workbench .maplibregl-ctrl-group button { width:28px !important; height:28px !important; min-width:28px; min-height:28px; }
 body.atlas-workbench .maplibregl-ctrl-attrib-button { width:24px; height:24px; min-width:24px; min-height:24px; background-repeat:no-repeat; }
 body.atlas-workbench .maplibregl-ctrl-attrib.maplibregl-compact { min-height:24px; padding:2px 24px 2px 0; }
-body[data-surface="jakarta-dashboard"] footer { padding:1px 8px; font-size:11px; }
+body[data-surface="jakarta-dashboard"] footer { padding:1px 8px; font-size:var(--type-caption); }
 @media(max-width:600px) {
  body.atlas-workbench { --atlas-header-row:24px; --atlas-lenses-row:24px; }
  body.atlas-workbench .atlas-page { grid-template-columns:minmax(0,1fr); }
@@ -673,7 +713,7 @@ body[data-surface="jakarta-dashboard"] footer { padding:1px 8px; font-size:11px;
  }
  body.atlas-workbench .atlas-page-tools > * { pointer-events:auto; }
  body.atlas-workbench .atlas-layers > details > summary { width:fit-content; }
- body.atlas-workbench .atlas-layers:has(> details[open]) { z-index:45; }
+ body.atlas-workbench .atlas-layers:has(> details[open]) { z-index:var(--z-layers-open); }
  body.atlas-workbench .atlas-quick {
    flex-wrap:wrap; max-width:calc(100% - 72px);
  }
@@ -763,7 +803,7 @@ body.atlas-workbench .atlas-lens-popup .lens-table { background:var(--bg-raised)
 body.atlas-workbench .atlas-lens-popup .lens-row {
   display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline;
   gap:2px 8px; padding:4px 0; border:0; border-bottom:1px solid var(--line);
-  background:transparent; font-size:12px;
+  background:transparent; font-size:var(--type-small);
 }
 body.atlas-workbench .atlas-lens-popup .lens-row--button {
   width:100%; border:0; border-bottom:1px solid var(--line);
@@ -773,7 +813,7 @@ body.atlas-workbench .atlas-lens-popup .lens-row strong {
   font-variant-numeric:tabular-nums;
 }
 body.atlas-workbench .atlas-lens-popup .lens-sub {
-  width:100%; color:var(--dim); font-size:11px; line-height:1.45;
+  width:100%; color:var(--dim); font-size:var(--type-caption); line-height:1.45;
 }
 
 /* Air lens: the evidence panel stays a slim side rail (≤ ~21% of a 1440 map). */
@@ -782,7 +822,7 @@ body.atlas-workbench .atlas-lens-popup .lens-sub {
 }
 .wind-chip { display:none; }
 @media (max-width: 700px) {
-  body[data-lens="air"] .wind-chip { display:block; position:absolute; left:8px; bottom:64px; z-index:40; padding:2px 8px; font-size:11px; line-height:18px; white-space:nowrap; background:var(--bg); color:var(--fg, inherit); border:1px solid var(--line); }
+  body[data-lens="air"] .wind-chip { display:block; position:absolute; left:8px; bottom:64px; z-index:var(--z-map-panel); padding:2px 8px; font-size:var(--type-caption); line-height:18px; white-space:nowrap; background:var(--bg); color:var(--fg, inherit); border:1px solid var(--line); }
 }
 
 /* Real-estate law (Dr Non, 2026-10-16): a control is as big as its label,
@@ -814,17 +854,17 @@ body.atlas-workbench .atlas-lens-popup .lens-sub {
 
    Labels drop below their own values so a number and the thing naming it no
    longer arrive as one undifferentiated block of grey. */
-body.atlas-workbench .atlas-lens-popup .synoptic-title { font-size:14px; font-weight:650; letter-spacing:-.01em; }
-body.atlas-workbench .atlas-lens-popup .synoptic-facts { font-size:13px; }
-body.atlas-workbench .atlas-lens-popup .synoptic-facts dt { font-size:11px; color:var(--dim); opacity:1; }
+body.atlas-workbench .atlas-lens-popup .synoptic-title { font-size:var(--type-ui); font-weight:650; letter-spacing:-.01em; }
+body.atlas-workbench .atlas-lens-popup .synoptic-facts { font-size:var(--type-text); }
+body.atlas-workbench .atlas-lens-popup .synoptic-facts dt { font-size:var(--type-caption); color:var(--dim); opacity:1; }
 /* 550 against the title's 650 is the step that actually separates first from
    second rank at this size; a 14-to-13 pixel nudge is not a step. */
 body.atlas-workbench .atlas-lens-popup .synoptic-facts dd { font-weight:550; }
 /* The whole ladder is restated here rather than split across two stylesheets,
    so the order the rail reads in cannot drift one file at a time. */
-body.atlas-workbench .atlas-lens-popup .synoptic-note { font-size:11px; color:var(--dim); opacity:.8; }
+body.atlas-workbench .atlas-lens-popup .synoptic-note { font-size:var(--type-caption); color:var(--dim); opacity:.8; }
 body.atlas-workbench .atlas-lens-popup .synoptic-toggles button,
-body.atlas-workbench .atlas-lens-popup .synoptic-scrub button { font-size:12px; }
+body.atlas-workbench .atlas-lens-popup .synoptic-scrub button { font-size:var(--type-small); }
 #atlas-lens-body > button { min-height:32px; padding:4px 8px; margin:0; border:0; border-bottom:1px solid var(--line); background:transparent; font:12px/1.3 var(--font-sans); letter-spacing:0; }
 @media (pointer:coarse) {
   #atlas-lens-body .synoptic-toggles button, #atlas-lens-body .synoptic-scrub button, #atlas-lens-body > button { min-height:32px; }
@@ -832,9 +872,9 @@ body.atlas-workbench .atlas-lens-popup .synoptic-scrub button { font-size:12px; 
 
 /* Wind compass: on the map beside the zoom controls (phone: above the wind chip), never over the lens panel. */
 .wind-compass { display:none; }
-body[data-lens="air"] .wind-compass { display:flex; align-items:center; gap:6px; position:absolute; right:52px; bottom:44px; z-index:40; max-width:min(320px, calc(100% - 64px)); padding:4px 8px; font-size:12px; line-height:16px; background:var(--bg); color:var(--fg, inherit); border:1px solid var(--line); }
+body[data-lens="air"] .wind-compass { display:flex; align-items:center; gap:6px; position:absolute; right:52px; bottom:44px; z-index:var(--z-map-panel); max-width:min(320px, calc(100% - 64px)); padding:4px 8px; font-size:var(--type-small); line-height:16px; background:var(--bg); color:var(--fg, inherit); border:1px solid var(--line); }
 body[data-lens="air"] .wind-compass svg { flex:none; }
-@media (max-width: 700px) { body[data-lens="air"] .wind-compass { right:auto; left:8px; bottom:96px; font-size:11px; } }
+@media (max-width: 700px) { body[data-lens="air"] .wind-compass { right:auto; left:8px; bottom:96px; font-size:var(--type-caption); } }
 
 /* Evidence prose has a shared measure; the containing rail owns vertical scroll. */
 .dashboard-modal .modal-content p, .paper-methods p { max-width:65ch; }
@@ -842,13 +882,13 @@ body[data-lens="air"] .wind-compass svg { flex:none; }
 /* Haze evidence: one reading edge, four comparable age intervals. */
 .haze-evidence-root { margin-bottom:12px; }
 .haze-histogram { margin:8px 0; }
-.haze-histogram figcaption { font-size:11px; margin-bottom:6px; opacity:.78; }
+.haze-histogram figcaption { font-size:var(--type-caption); margin-bottom:6px; opacity:.78; }
 .haze-age-row { display:grid; grid-template-columns:56px minmax(20px,64px) auto; gap:6px; align-items:center; font-variant-numeric:tabular-nums; margin-bottom:2px; }
-.haze-age-row span:first-child { font-size:11px; opacity:.78; }
+.haze-age-row span:first-child { font-size:var(--type-caption); opacity:.78; }
 .haze-age-row meter { width:100%; height:6px; accent-color:var(--amber); }
-.haze-age-row > :last-child { text-align:right; font-size:11px; font-weight:600; }
+.haze-age-row > :last-child { text-align:right; font-size:var(--type-caption); font-weight:600; }
 .haze-evidence-root details { margin:8px 0; }
-.haze-evidence-root details summary { font-size:12px; font-weight:600; cursor:pointer; }
+.haze-evidence-root details summary { font-size:var(--type-small); font-weight:600; cursor:pointer; }
 .haze-evidence-root details button {
   display:flex; justify-content:space-between; align-items:baseline; width:100%; margin:2px 0; padding:4px 0;
   text-align:left; border:0; border-bottom:1px solid var(--line); background:transparent; font:11px/1.3 var(--font-sans);
@@ -859,9 +899,9 @@ body[data-lens="air"] .wind-compass svg { flex:none; }
 #atlas-lens-body .haze-evidence-root button { width:fit-content; min-height:26px; padding:3px 6px; font:11px/1.3 var(--font-sans); border:1px solid var(--line); }
 .haze-age-row meter::-webkit-meter-optimum-value { background:var(--amber); }
 .haze-age-row meter::-moz-meter-bar { background:var(--amber); }
-#atlas-lens-body .haze-total { font-size:15px; font-weight:600; line-height:1.25; color:var(--ink); margin:6px 0; }
+#atlas-lens-body .haze-total { font-size:var(--type-reading); font-weight:600; line-height:1.25; color:var(--ink); margin:6px 0; }
 .haze-age-row meter::-webkit-meter-bar { background:var(--line); border:0; border-radius:0; }
-.haze-local-links a { display:block; width:fit-content; max-width:100%; font-size:11px; margin:2px 0; }
+.haze-local-links a { display:block; width:fit-content; max-width:100%; font-size:var(--type-caption); margin:2px 0; }
 
 /* Phone overlays, measured on the live build at 390x844 and 360x640 (a rendered
    probe: overlapping blocks, hit-tested controls). Four things were on top of
@@ -1036,7 +1076,7 @@ body.atlas-workbench .atlas-lens-popup:has(details[open] > .polder-budget) { wid
 .preparedness-list small { display:block; color:var(--dim); }
 #atlas-lens-body .preparedness-context button { max-width:100%; white-space:normal; }
 
-.preparedness-selection { position:absolute; bottom:64px; left:8px; max-width:min(52ch,calc(100% - 80px)); padding:6px 8px; background:var(--bg); color:var(--ink); font:13px/1.4 var(--font-sans); z-index:5; }
+.preparedness-selection { position:absolute; bottom:64px; left:8px; max-width:min(52ch,calc(100% - 80px)); padding:6px 8px; background:var(--bg); color:var(--ink); font:13px/1.4 var(--font-sans); z-index:var(--z-map-control); }
 .preparedness-selection p { margin:0; }
 body:has(#atlas-lens-evidence[open]) .preparedness-selection { display:none; }
 #atlas-lens-body .preparedness-list button { border:1px solid var(--line); background:transparent; color:var(--ink); text-align:left; line-height:1.35; }
@@ -1062,14 +1102,14 @@ body:has(#atlas-lens-evidence[open]) .preparedness-selection { display:none; }
 body[data-surface="jakarta-dashboard"] .masthead .source-status { position:relative; flex:none; border:0; margin:0; background:transparent; }
 body[data-surface="jakarta-dashboard"] .masthead .source-status > summary { min-height:24px; padding:2px 4px; gap:4px; white-space:nowrap; line-height:19px; }
 body[data-surface="jakarta-dashboard"] .masthead .source-status-more { display:none; }
-body[data-surface="jakarta-dashboard"] .source-status-popover { box-sizing:border-box; position:fixed; top:var(--source-popup-top,40px); left:var(--source-popup-left,8px); right:auto; z-index:90; width:min(560px,calc(100vw - 16px)); max-height:60svh; overflow:auto; padding:8px; background:var(--bg); border:1px solid var(--line); }
+body[data-surface="jakarta-dashboard"] .source-status-popover { box-sizing:border-box; position:fixed; top:var(--source-popup-top,40px); left:var(--source-popup-left,8px); right:auto; z-index:var(--z-status-popover); width:min(560px,calc(100vw - 16px)); max-height:60svh; overflow:auto; padding:8px; background:var(--bg); border:1px solid var(--line); }
 body[data-surface="jakarta-dashboard"] .source-status:not([open]) .source-status-popover { display:none; }
 body[data-surface="jakarta-dashboard"] .source-status-toolbar { display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; }
 body[data-surface="jakarta-dashboard"] #source-status-overview { flex:1; min-width:12ch; margin:0; max-width:65ch; }
 body[data-surface="jakarta-dashboard"] .source-status-toolbar #refresh { min-height:32px; padding:4px 8px; line-height:1.4; }
 body[data-surface="jakarta-dashboard"] .source-status-rows { padding:8px 0 0; }
 body[data-surface="jakarta-dashboard"] .source-status-row { max-width:65ch; }
-@media(max-width:1000px) {
+@media(max-width:1199px) {
  body[data-surface="jakarta-dashboard"] .masthead { grid-template-columns:auto auto minmax(0,1fr); }
  body[data-surface="jakarta-dashboard"] .city-preferences { justify-content:flex-end; flex-wrap:wrap; gap:4px; max-width:100%; }
  body[data-surface="jakarta-dashboard"] .city-navigation { justify-self:start; }
@@ -1107,8 +1147,15 @@ body[data-surface="jakarta-dashboard"] #city-map { grid-row:1; }
    The alternative the guide names is `maximum-scale=1`, which hides the zoom
    by taking the reader's ability to zoom away. This does not. */
 @media (max-width: 430px) {
-  input, select, textarea { font-size: 16px !important; }
+  input, select, textarea { font-size: var(--type-field) !important; }
 }
 body.atlas-workbench .lens-scroll button { width:24px; min-height:24px; padding:0; border:0; border-left:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
 body.atlas-workbench .lens-scroll button[hidden] { display:none; }
+/* One identity: the atlas and research mastheads draw the JKTx mark and
+   wordmark the dashboard draws, at the compact bar's size. The atlas mark is
+   the title's ::before; the research page carries the icon span. */
+body.atlas-workbench .atlas-title { display:flex; align-items:center; gap:4px; }
+body.atlas-workbench .atlas-title .city-brand-icon { width:16px; height:20px; background-size:auto 24px; }
+body.atlas-workbench .atlas-title .city-brand-wordmark { font-size:var(--type-lead); line-height:1.3; }
+body.atlas-workbench .atlas-language-toggle { min-height:24px; padding:2px 6px; font-size:var(--type-small); white-space:nowrap; }
 body.atlas-workbench .atlas-research-link[hidden] { display:none; }

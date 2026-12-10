@@ -21,7 +21,7 @@ window.AtlasLanguage.set('en');assert.equal(node.nodeValue,'Data & sources');ass
 window.AtlasLanguage.set('id');dynamic.nodeValue='Air-quality feed unavailable or invalid. Retained values, if any, are marked last retrieved.';mutation([{type:'characterData',target:dynamic}]);
 assert.match(dynamic.nodeValue,/tidak tersedia/);window.AtlasLanguage.set('en');assert.equal(dynamic.nodeValue,'Air-quality feed unavailable or invalid. Retained values, if any, are marked last retrieved.');
 const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8').replace(/<!--[^]*?-->|<script[^]*?<\/script>|<noscript[^]*?<\/noscript>/g,'');
-const brands=new Set(['Jx','JKTx','Overture Maps','Google Open Buildings 2.5D Temporal','Google Open Buildings','GHSL','Esri World Imagery','OpenStreetMap','Open-Meteo / CAMS','Open-Meteo','RainViewer','NASA GIBS','JMA Himawari','GDACS','and','OpenStreetMap / ODbL','JKTx 3D Atlas -- jakarta.nonarkara.org --','Bahasa Indonesia','English']);
+const brands=new Set(['Jx','JKTx','EN','Overture Maps','Google Open Buildings 2.5D Temporal','Google Open Buildings','GHSL','Esri World Imagery','OpenStreetMap','Open-Meteo / CAMS','Open-Meteo','RainViewer','NASA GIBS','JMA Himawari','GDACS','and','OpenStreetMap / ODbL','JKTx 3D Atlas -- jakarta.nonarkara.org --','Bahasa Indonesia','English']);
 const missing=[];
 for(const match of html.matchAll(/>([^<>]+)</g)){const s=match[1].replace(/\s+/g,' ').trim().replaceAll('&amp;','&');if(/[A-Za-z]/.test(s)&&!brands.has(s)&&!(s in window.ATLAS_ID))missing.push(s);}
 assert.deepEqual(missing,[],'every static English interface string must have Indonesian');
@@ -54,7 +54,7 @@ assert.equal(native.text('Development Area: 4,590 ha Total Pipe Length: 686.71 k
 assert.equal(native.kind('Hutan Kota','en'),'Urban forest');assert.equal(native.kind('Hutan Kota','id'),'Hutan Kota');assert.equal(native.kind('Unknown source code','en'),'Unknown source code');
 assert.equal(native.admin('Kota Adm. Jakarta Selatan','en'),'South Jakarta');assert.equal(native.alert('Observed','id'),'Teramati');
 assert.equal(native.status('Monas · titik referensi','en'),'Monas · reference point');assert.equal(native.status('Monas · reference point','id'),'Monas · titik referensi');
-const dashboardHtml=fs.readFileSync(new URL('../public/dashboard.html',import.meta.url),'utf8');assert.match(dashboardHtml,/id="language-toggle"/);assert.match(dashboardHtml,/data-en="Research">Riset/);assert.match(dashboardHtml,/data-en-placeholder="Gambir · hospital"/);
+const dashboardHtml=fs.readFileSync(new URL('../public/dashboard.html',import.meta.url),'utf8');assert.match(dashboardHtml,/id="language-toggle"/);assert.match(dashboardHtml,/data-en="Method">Metode/);assert.match(dashboardHtml,/data-en-placeholder="Gambir · hospital"/);
 const dashboardSource=fs.readFileSync(new URL('../public/dashboard.js',import.meta.url),'utf8');assert.match(dashboardSource,/d\.language!==lang/,'Map acknowledgement must not create a language loop');assert.match(dashboardSource,/data-en-.*attribute/,'Accessible attributes switch with visible labels');
 assert.match(fs.readFileSync(new URL('../public/official-data.js',import.meta.url),'utf8'),/expanded\.has\(p\.id\)/,'Expanded research rows survive a language change');
 console.log('PASS native research: bilingual costs/documents/status/types, unchanged unknown values, visible switch, accessible attributes and state preservation');

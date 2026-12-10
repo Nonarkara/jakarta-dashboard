@@ -28,7 +28,7 @@ const json = (url) => fetch(url, { signal: AbortSignal.timeout(35000) }).then((r
 const renders = [];
 function applyLang() {
   root.lang = lang; root.dataset.lang = lang;
-  document.title = t('How it is built · JKTx', 'Cara dibuat · JKTx');
+  document.title = t('Research · JKTx', 'Riset · JKTx');
   document.querySelectorAll('[data-city-link]').forEach((a) => { const u = new URL(a.href); u.searchParams.set('lang', lang); a.href = u.href; });
   document.getElementById('lang').setAttribute('aria-label', t('Switch to Bahasa Indonesia', 'Ganti bahasa ke Inggris'));
   // The canvas carries a sighted drawing and an English-only accessible name.

@@ -8,7 +8,7 @@ export async function auditDashboardChrome(browser,base,{shots='',archiveBase=''
   if(archiveBase)await page.route('**/*.pmtiles*',r=>r.fetch({url:archiveBase+new URL(r.request().url()).pathname+new URL(r.request().url()).search}).then(response=>r.fulfill({response})));
   try{
    await page.goto(base+'/?lang=en',{waitUntil:'domcontentloaded',timeout:90000});
-   for(const id of ['language','source-status','source-status-line','source-status-overview','source-status-rows','map-status','map-heading','basemap','clear-overlay'])assert.equal(await page.locator('#'+id).count(),1,'controller node retained: '+id);
+   for(const id of ['source-status','source-status-line','source-status-overview','source-status-rows','map-status','map-heading','basemap','clear-overlay'])assert.equal(await page.locator('#'+id).count(),1,'controller node retained: '+id);
    assert.equal(await page.locator('#city-navigation').evaluate(e=>e.tagName),'DETAILS','Menu retains native disclosure behavior');
    assert.equal(await page.locator('#city-navigation').evaluate(e=>!!e.closest('header.masthead')),true,'navigation shares the compact band');
 
@@ -48,7 +48,7 @@ export async function auditDashboardChrome(browser,base,{shots='',archiveBase=''
     if(await page.locator('#city-navigation').getAttribute('open')!==null)await page.locator('#city-navigation > summary').click();
    }
    await page.locator('.city-controls > summary').click();
-   for(const id of ['language','atlas-theme','basemap','clear-overlay'])assert.equal(await page.locator('#'+id).isVisible(),true,'retained control is reachable: '+id);
+   for(const id of ['atlas-theme','basemap','clear-overlay'])assert.equal(await page.locator('#'+id).isVisible(),true,'retained control is reachable: '+id);
    const originalPitch=await frame.evaluate(()=>mapInstance.getPitch());
    await page.locator('.map-actions [data-view="2d"]').click();await frame.waitForFunction(()=>currentView==='2d'&&!mapInstance.isMoving()&&mapInstance.getPitch()===0,null,{polling:100});
    await page.locator('.map-actions [data-view="3d"]').click();await frame.waitForFunction(()=>currentView==='3d'&&!mapInstance.isMoving()&&mapInstance.getPitch()>=30,null,{polling:100});
@@ -87,6 +87,17 @@ export async function auditDashboardChrome(browser,base,{shots='',archiveBase=''
    records.push({width,height,normal,opened,enlarged,map:await frame.evaluate(()=>({styleLoaded:mapInstance.isStyleLoaded(),pitch:mapInstance.getPitch(),renderedBuildings:mapInstance.queryRenderedFeatures({layers:['jkt-buildings']}).length})),errors});
    assert.deepEqual(errors,[]);
   }finally{if(archiveBase)await page.unrouteAll({behavior:"wait"});await context.close();}
+ }
+ // The breakpoints between phone and desktop: navigation must exist at every one.
+ // Between 1001 and 1199px the Menu button was hidden while the inline nav had
+ // not started, so ten destinations were unreachable (10 Dec 2026).
+ for(const width of [1001,1024,1100,1199,1200]){
+  const context=await browser.newContext({viewport:{width,height:768}}),page=await context.newPage();
+  await page.goto(base+'/?lang=en',{waitUntil:'domcontentloaded'});await page.waitForTimeout(400);
+  const menu=page.locator('#city-navigation > summary');
+  if(await menu.isVisible())await menu.click();
+  for(const name of ['Method','Sources'])assert.equal(await page.locator('#city-navigation nav.sections').getByRole('button',{name,exact:true}).isVisible(),true,'navigation reachable at '+width+'px: '+name);
+  await context.close();
  }
  console.log('PASS dashboard chrome: three viewports, real buildings, overlap/hit checks, Menu/map controls, source action, enlarged text and original-fault/map-entry falsifiers');
  return records;

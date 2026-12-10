@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cara dibuat · JKTx</title>
+<title>Riset · JKTx</title>
 <meta name="description" content="How the Jakarta atlas is built from open public data, satellites and arithmetic. Every figure is read from the files the site ships.">
 <link rel="icon" type="image/png" sizes="64x64" href="/brand/jktx-favicon.png">
 <link rel="stylesheet" href="/jakarta-design.css?v=jakarta-atlas-20261210-1796873269-93b6bd0">
@@ -17,9 +17,9 @@ body{background:var(--bg);color:var(--ink);font:var(--body)/1.6 var(--sans);-web
 a{color:var(--accent);text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .wrap{width:min(var(--w),calc(100% - 32px));margin:0 auto}
-.bar{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.bar{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:var(--z-research-bar)}
 .bar .wrap{display:flex;align-items:center;gap:8px;min-height:36px}
-.bar .brand{font:var(--body) var(--font-display);color:var(--ink);text-decoration:none;margin-right:auto}
+.bar .brand{height:auto;gap:4px;color:var(--ink);text-decoration:none;margin-right:auto}.bar .brand .city-brand-icon{width:16px;height:20px;background-size:auto 24px}.bar .brand .city-brand-wordmark{font-size:var(--type-lead);line-height:1.3}
 .bar a,.bar button{display:inline-flex;align-items:center;min-height:30px;padding:3px 8px;font:600 var(--micro)/1.4 var(--sans);text-decoration:none}
 button{background:transparent;border:1px solid var(--line);color:var(--ink);cursor:pointer;font:inherit;padding:4px 8px}
 button:active{transform:scale(.97)}
@@ -49,7 +49,7 @@ section{padding:32px 0;border-bottom:2px solid var(--line)}
    frame waiting for its field is a reserved place; a line of text floating in
    the middle of it would be a thing in a frame, and the empty half above it
    would be a hole nobody asked for. */
-.stage-note{position:absolute;left:0;right:0;bottom:0;margin:0;padding:13px 24px;font-size:12px;line-height:1.5;color:var(--dim);text-align:center;background:var(--bg-raised)}
+.stage-note{position:absolute;left:0;right:0;bottom:0;margin:0;padding:13px 24px;font-size:var(--type-small);line-height:1.5;color:var(--dim);text-align:center;background:var(--bg-raised)}
 .stage[hidden]{display:none}
 .field-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:var(--micro)}
 .caption{font:var(--micro)/1.6 var(--sans);color:var(--dim);margin-top:8px;max-width:65ch}
@@ -81,7 +81,8 @@ th{font:600 var(--micro)/1.5 var(--sans);color:var(--dim)}
 .bars .meter{grid-column:2;height:10px;background:var(--bg-raised);position:relative}
 .bars .meter i{position:absolute;inset:0 auto 0 0;display:block}
 .licence-detail{margin-top:8px}
-.licence-detail > summary{font:600 var(--micro)/1.6 var(--sans);color:var(--dim);cursor:pointer}
+.licence-detail > summary{font:600 var(--micro)/1.6 var(--sans);color:var(--dim);cursor:pointer;padding-block:4px}
+.field-tools > a{display:inline-flex;align-items:center;min-height:24px}
 .licence-detail[open] > summary{margin-bottom:6px}
 .legend{list-style:none;display:grid;gap:4px;font:var(--micro)/1.6 var(--sans);color:var(--dim)}
 .legend li{display:flex;gap:8px;align-items:baseline}
@@ -136,11 +137,13 @@ footer{padding:24px 0;color:var(--dim)}
 .bars .meter{grid-column:1/-1;grid-row:2}
 .bars .count small{margin-left:6px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}button:active{transform:none}}
+/* Stand-alone link rows are targets, not prose: 24px minimum. */
+.links a{display:inline-block;padding-block:2px;min-width:24px}
 </style>
 </head>
 <body data-surface="jakarta-research" data-spatial-primary='.contents a[href^="#"]'>
 <header class="bar"><div class="wrap">
-  <a class="brand" data-city-link href="/">JKTx</a>
+  <a class="brand city-brand" data-city-link href="/" aria-label="JKTx"><span class="city-brand-icon" aria-hidden="true"></span><span class="city-brand-wordmark" aria-hidden="true">JKTx</span></a>
   <a data-city-link href="/"><span lang="id">Dasbor</span><span lang="en">Dashboard</span></a>
   <a data-city-link href="/atlas">Atlas</a>
   <button type="button" id="lang" aria-label="Switch language"><span lang="id">English</span><span lang="en">Bahasa</span></button>
@@ -149,7 +152,7 @@ footer{padding:24px 0;color:var(--dim)}
 <main class="wrap">
   <section class="hero">
     <div>
-      <p class="eyebrow"><span lang="id">Riset · metode</span><span lang="en">Research · method</span></p>
+      <p class="eyebrow"><span lang="id">Riset</span><span lang="en">Research</span></p>
       <h1><span lang="id">Cara atlas ini dibuat</span><span lang="en">How this atlas is built</span></h1>
       <p class="lede"><span lang="id">Baca kota melalui buktinya. Jumlah arsip berasal dari berkas yang dikirim situs ini; diagram kerja memakai data model atlas. Ikuti setiap perhitungan, sumber dan batasannya.</span><span lang="en">Read the city through its evidence. Archive counts come from the files this site ships; the working diagram uses the atlas’s model data. Follow each calculation, its source and its limits.</span></p>
     </div>
@@ -224,7 +227,7 @@ u = s · sin θ     v = s · cos θ
     <p><span lang="id">Lensa kabut asap menyaring NOAA-20 VIIRS pada 6, 12 atau 24 jam, menampilkan umur akuisisi dan sel koordinat 0,5°. Sel diurutkan menurut deteksi, bukan kebakaran unik atau luas terbakar. Tidak ada riwayat 72 jam atau multisensor yang diasumsikan.</span><span lang="en">The haze lens screens NOAA-20 VIIRS over 6, 12 or 24 hours, showing acquisition age and 0.5° coordinate cells. Cells rank detections, not unique fires or burned area. No 72-hour history or multisensor persistence is assumed.</span></p>
     <p><span lang="id">ASMC menyediakan grafik situasi harian dan animasi prakiraan PM10 24 jam dengan langkah 3 jam. Baca waktu yang tercetak pada grafik penerbit; waktu akses bukan waktu terbit. PM2.5 satu jam NEA Singapura adalah pengamatan regional terpisah, bukan ISPU Jakarta atau PSI. Nilai lebih lama dari 3 jam ditolak.</span><span lang="en">ASMC supplies a daily situation graphic and 24-hour PM10 forecast animation in 3-hour steps. Read the times printed on the publisher graphic; access time is not issue time. Singapore NEA one-hour PM2.5 is a separate regional observation, not Jakarta ISPU or PSI. Readings older than 3 hours are refused.</span></p>
     <p><span lang="id">Kisi angin Jawa belum mencakup Kalimantan dan seluruh jalur ke Singapura. Gambut, konsesi, dispersi regional terkalibrasi dan pengamatan Indonesia/Malaysia belum digabung. Debu, emisi lokal, hujan, awan dan lintasan satelit yang hilang tetap menjadi penjelasan alternatif.</span><span lang="en">The Java wind grid does not cover Kalimantan and the full route to Singapore. Peat, concessions, calibrated regional dispersion and Indonesian/Malaysian observations are not joined. Dust, local emissions, rain, cloud and missed satellite passes remain alternative explanations.</span></p>
-    <p><a href="/atlas?lens=haze" data-city-link><span lang="id">Periksa bukti di peta</span><span lang="en">Inspect evidence on the map</span></a> · <a href="https://wis2.asmc.asean.org/regional-haze-situation/">ASMC</a> · <a href="https://api-open.data.gov.sg/v2/real-time/api/pm25">NEA / data.gov.sg</a> · <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a></p>
+    <p class="links"><a href="/atlas?lens=haze" data-city-link><span lang="id">Periksa bukti di peta</span><span lang="en">Inspect evidence on the map</span></a> · <a href="https://wis2.asmc.asean.org/regional-haze-situation/">ASMC</a> · <a href="https://api-open.data.gov.sg/v2/real-time/api/pm25">NEA / data.gov.sg</a> · <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a></p>
   </section>
 
   <section aria-labelledby="h-height">
@@ -257,7 +260,7 @@ reach = 1.6 × grid step</p><p><span lang="id">Di luar jangkauan, nilainya tidak
 now − t ≤ 3 h ; t ≤ now + 5 min</p><p><span lang="id">Model memetakan permintaan ke selnya sendiri. Sel yang terlalu jauh atau terlalu tua ditolak, dan layar mengatakan "tidak tersedia".</span><span lang="en">A model snaps a request to its own cell. A cell too far away or too old is rejected, and the screen says "unavailable".</span></p></article>
       <article class="budget-method"><div class="term"><h3><span lang="id">Hujan menjadi volume air</span><span lang="en">Rain becomes water volume</span></h3><code>polder-budget-model.js</code></div><p class="formula">inflow = area m² × rain mm / 1000 × runoff fraction
 removed = min(previous + inflow, pump m³/s × 3600)
-remaining = previous + inflow − removed</p><div class="budget-method-copy"><p><span lang="id">Mulai dari satu tempat. Batas polder asli DSDA menentukan luas dalam EPSG:32748. Pusat piksel WorldCover 2021 di dalam batas memberi konteks lahan; bukan koefisien limpasan. Geometri tidak valid dikecualikan; batas yang tumpang tindih tidak dijumlahkan. Sel model hujan yang benar-benar dikembalikan harus berada dalam 20 km, dengan 24 interval lengkap dan sumber terkini. Waktu menandai akhir jam sebelumnya.</span><span lang="en">Start with one place. The original DSDA polder boundary defines area in EPSG:32748. WorldCover 2021 pixel centres inside it provide land context; they do not determine runoff. Invalid geometry is excluded; overlapping boundaries are never added. The actual returned rain-model cell must be within 20 km, with 24 complete intervals and a current source. Times mark the end of the preceding hour.</span></p><p><span lang="id">Pompa, limpasan, air awal, dan ruang tersedia adalah asumsi pengguna. Neraca per jam menjaga kekekalan volume; tanpa elevasi, pasang, pertukaran sungai, atau perutean saluran. Pelampauan ruang bukan kedalaman banjir. Jika prakiraan tidak tersedia, pilih hujan uji secara eksplisit. Ekspor menyimpan input, hash sumber, asumsi, dan hasil. Untuk persiapan, batas asli juga memilih titik referensi kesehatan dan sekolah yang diterbitkan. Catatan duplikat persis digabung; nama berbeda pada koordinat yang sama tetap dipertahankan. Tanggal tidak diketahui dan koordinat dibulatkan membatasi daftar ini; daftar tidak membuktikan dampak banjir atau kelayakan pengungsian.</span><span lang="en">Pumping, runoff, starting water and available space are user assumptions. The hourly account conserves volume; it has no terrain, tide, river exchange or drain routing. Exceeding space is not a flood depth. When the forecast is unavailable, choose a test storm explicitly. Export retains inputs, source hashes, assumptions and results. For preparation, original boundaries also select published health and school reference points. Exact duplicate records are merged; different names sharing a coordinate remain. Unknown dates and rounded coordinates limit this list; it does not establish flood impact or shelter suitability.</span></p></div><p><a data-city-link href="/atlas?lens=waterways"><span lang="id">Coba neraca air di bukti Jalur air</span><span lang="en">Try the water budget in Waterways evidence</span></a> · <a href="/data/jakarta-v1/polder-budget-context.json"><span lang="id">Input &amp; metode yang dapat diperiksa</span><span lang="en">Inspectable inputs &amp; method</span></a></p></article>
+remaining = previous + inflow − removed</p><div class="budget-method-copy"><p><span lang="id">Mulai dari satu tempat. Batas polder asli DSDA menentukan luas dalam EPSG:32748. Pusat piksel WorldCover 2021 di dalam batas memberi konteks lahan; bukan koefisien limpasan. Geometri tidak valid dikecualikan; batas yang tumpang tindih tidak dijumlahkan. Sel model hujan yang benar-benar dikembalikan harus berada dalam 20 km, dengan 24 interval lengkap dan sumber terkini. Waktu menandai akhir jam sebelumnya.</span><span lang="en">Start with one place. The original DSDA polder boundary defines area in EPSG:32748. WorldCover 2021 pixel centres inside it provide land context; they do not determine runoff. Invalid geometry is excluded; overlapping boundaries are never added. The actual returned rain-model cell must be within 20 km, with 24 complete intervals and a current source. Times mark the end of the preceding hour.</span></p><p><span lang="id">Pompa, limpasan, air awal, dan ruang tersedia adalah asumsi pengguna. Neraca per jam menjaga kekekalan volume; tanpa elevasi, pasang, pertukaran sungai, atau perutean saluran. Pelampauan ruang bukan kedalaman banjir. Jika prakiraan tidak tersedia, pilih hujan uji secara eksplisit. Ekspor menyimpan input, hash sumber, asumsi, dan hasil. Untuk persiapan, batas asli juga memilih titik referensi kesehatan dan sekolah yang diterbitkan. Catatan duplikat persis digabung; nama berbeda pada koordinat yang sama tetap dipertahankan. Tanggal tidak diketahui dan koordinat dibulatkan membatasi daftar ini; daftar tidak membuktikan dampak banjir atau kelayakan pengungsian.</span><span lang="en">Pumping, runoff, starting water and available space are user assumptions. The hourly account conserves volume; it has no terrain, tide, river exchange or drain routing. Exceeding space is not a flood depth. When the forecast is unavailable, choose a test storm explicitly. Export retains inputs, source hashes, assumptions and results. For preparation, original boundaries also select published health and school reference points. Exact duplicate records are merged; different names sharing a coordinate remain. Unknown dates and rounded coordinates limit this list; it does not establish flood impact or shelter suitability.</span></p></div><p class="links"><a data-city-link href="/atlas?lens=waterways"><span lang="id">Coba neraca air di bukti Jalur air</span><span lang="en">Try the water budget in Waterways evidence</span></a> · <a href="/data/jakarta-v1/polder-budget-context.json"><span lang="id">Input &amp; metode yang dapat diperiksa</span><span lang="en">Inspectable inputs &amp; method</span></a></p></article>
     </div>
   </section>
 
@@ -281,7 +284,7 @@ remaining = previous + inflow − removed</p><div class="budget-method-copy"><p>
     <div class="bars" id="src-licence"></div>
     <p class="caption"><span lang="id">Dua baris, satu aturan yang dapat diperiksa: sebuah sumber masuk kelompok <b>lisensi tercatat</b> bila teks lisensinya diawali <code>CC BY 4.0</code>, <code>CC BY-NC 4.0</code>, <code>ODbL</code> atau <code>Apache-2.0</code>. Untuk sumber lainnya, hak redistribusi belum dipastikan; bukan berarti izin ditolak. Akses dan atribusi saja bukan izin yang terverifikasi. <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a> membatasi penggunaan komersial. Grafik di sini dihitung dari data yang dikirim situs; periksa kontrak setiap sumber sebelum menggunakan ulang inputnya.</span><span lang="en">Two rows, one inspectable rule: a source enters the <b>licence recorded</b> group when its licence text begins with <code>CC BY 4.0</code>, <code>CC BY-NC 4.0</code>, <code>ODbL</code> or <code>Apache-2.0</code>. For the others, redistribution rights remain unresolved; that does not establish a refusal. Access and attribution alone are not a verified grant. <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a> restricts commercial use. Charts here are computed from the data this site ships; inspect each source contract before reusing its inputs.</span></p>
     <details class="licence-detail"><summary><span lang="id">Teks lisensi yang lolos aturan ini</span><span lang="en">Licence strings that pass the rule</span></summary><div id="src-licence-detail"></div></details>
-    <p><span lang="id">Buku besar lengkap, dengan lisensi, batasan, dan tanggal per sumber, ada di dasbor (Menu → Riset). Unduh: </span><span lang="en">The full ledger, with licence, limits and dates per source, is on the dashboard (Menu → Research). Download: </span><a href="/data/jakarta-v1/source-catalog.json">JSON</a> · <a href="/data/jakarta-v1/source-catalog.csv">CSV</a> · <a href="/data/jakarta-v1/buildings-stats.json">buildings</a></p>
+    <p class="links"><span lang="id">Buku besar lengkap, dengan lisensi, batasan, dan tanggal per sumber, ada di dasbor (Menu → Metode). Unduh: </span><span lang="en">The full ledger, with licence, limits and dates per source, is on the dashboard (Menu → Method). Download: </span><a href="/data/jakarta-v1/source-catalog.json">JSON</a> · <a href="/data/jakarta-v1/source-catalog.csv">CSV</a> · <a href="/data/jakarta-v1/buildings-stats.json">buildings</a></p>
   </section>
 </main>
 
