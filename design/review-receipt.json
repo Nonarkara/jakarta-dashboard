@@ -1,19 +1,15 @@
 {
-  "uiFingerprint": "abcca4eafef2b270caf674d366dc019b7b8e5411da08f4f023add024912c7a99",
-  "auditor": "claude-fable-5-2",
-  "reviewer": "claude-fable-5-2",
-  "builder": "claude-sonnet-5.5",
+  "uiFingerprint": "009a72a4f9d2adb870db0137b2fd35c490e5a275db15047ee6bc91647ffcac6a",
+  "auditor": "Codex walkthrough reviewer",
+  "reviewer": "Codex walkthrough reviewer",
+  "builder": "Codex Sol",
   "verdict": "PASS",
-  "round": 3,
-  "scope": "a17f409 on claude/jakarta-watch: one CSS property (grid-column:1/-1 on the city watch inside the Controls menu) and the two changed audit scripts. Also re-read 7090f9f.",
-  "url": "http://127.0.0.1:56263 (wrangler dev of this tree) against https://jakarta.nonarkara.org",
+  "scope": "Atlas City watch, map evidence, lens keyboard navigation, Research language handoff, and atlas heading type scale. Third review pass including cafd77b, a81a5d6, and 5dbceb7.",
+  "url": "http://127.0.0.1:8794/atlas",
   "widths": [
     320,
     390,
-    430
-  ],
-  "extraWidths": [
-    431,
+    1024,
     1440
   ],
   "langs": [
@@ -24,99 +20,45 @@
   "findings": [
     {
       "status": "closed",
-      "severity": "S2",
-      "id": "shared-envelope-two-type-styles",
-      "note": "7090f9f: '#weather-summary' Issued/Terbit line is now p.meta, 11px rgb(54,88,97) like the line above (12px on phone). Measured at 1200 id, 1440 en, 390 id."
+      "id": "watch-obscures-selected-map",
+      "note": "Starting from Height confidence, keyboard activation closes City watch and Controls, selects Observed water, keeps the watch camera target and zoom, and focuses the visible observation control."
     },
     {
-      "status": "open",
-      "severity": "S2",
-      "id": "test-overflow-falsifier-synthetic",
-      "route": "scripts/atlas-text-reflow-audit.mjs:144-156",
-      "measurement": "At 390 with 200% text the five original reverting lines alone leave scrollWidth 390 with nothing clipped; the added 'atlas-header-nav{min-width:600px}' alone gives scrollWidth 604. Deleting the four product guards (grid-template-columns, header flex-wrap, header-meta flex-basis, header-nav max-width) from the served CSS still passes the whole audit.",
-      "note": "The falsifier now proves only that measure() sees a 600px-wide element. It no longer shows any product rule is load-bearing, and its comment ('Restore the original intrinsic grid') says otherwise. Not vacuous as a detector check; vacuous as a regression falsifier."
+      "status": "closed",
+      "id": "wide-observation-keyboard-exit",
+      "note": "At 1024 and 1440 the source link receives focus and Escape leaves visible source information open. At 320 and 390 the disclosure summary receives focus, and Escape closes the disclosure and returns focus to its summary."
     },
     {
-      "status": "open",
-      "severity": "S2",
-      "id": "test-layers-watch-overlap-vacuous-on-phone",
-      "route": "scripts/atlas-text-reflow-audit.mjs:31-33,134",
-      "measurement": "At 390 the watch summary is in the closed menu (checkVisibility false), so overlap is the constant false; 'open Layers leaves the City watch summary clear' cannot fail. An open Layers panel forced to calc(100vw - 16px) still passes.",
-      "note": "The hidden branch itself is sound: watch hidden outside #atlas-menu fails ('enlarged atlas retains every edge action'); watch display:none inside the menu fails at the tap. But the audit only runs at 390, so the Layers/watch overlap is no longer tested at any width where the watch is on the map (431 and up)."
+      "status": "closed",
+      "id": "lens-keyboard-direction",
+      "note": "ArrowRight, ArrowLeft, Home and End move to visible, hittable controls. The selected lens and map remain in place until Enter."
     },
     {
-      "status": "open",
-      "severity": "S3",
-      "id": "test-grown-header-fails-by-timeout",
-      "route": "scripts/atlas-text-reflow-audit.mjs:116-118",
-      "measurement": "Removing the calc(var(--atlas-map-top) + 4px) term from '.atlas-lens-popup' top is caught, but as 'page.waitForFunction: Timeout 5000ms exceeded', not a named assertion. At the normal one-row header the same mutation passes 'open evidence leaves its own close control clear'.",
-      "note": "The falsifier is real (the old offset does overlap the pushed-down trigger) and the grown-header wait is now the only check that the live positioning works. It should be an assert with a message."
+      "status": "closed",
+      "id": "research-language-handoff",
+      "note": "Research opens in the selected language from the phone Controls menu and the direct wide-screen Research link in fresh browser contexts."
     },
     {
-      "status": "open",
-      "severity": "S3",
-      "id": "test-width-assert-tolerance",
-      "route": "scripts/refusal-session-audit.mjs:47",
-      "measurement": "Passes at width >= 0.9 x menu clientWidth (322 of 358, padding included); actual 334. Reverting the CSS (163px) fails; a 60% cap fails. Runs at 390 en only.",
-      "note": "Has teeth. 320 and id are covered only by this review."
-    },
-    {
-      "status": "open",
-      "severity": "S2",
-      "id": "wrap-quickjump",
-      "route": "/atlas @320",
-      "note": "Kept on purpose by builder; still visible in w-watch-320-id.png."
-    },
-    {
-      "status": "open",
-      "severity": "S3",
-      "id": "language-label-three-wordings",
-      "note": "Carried forward, not re-measured this round."
-    },
-    {
-      "status": "open",
-      "severity": "S3",
-      "id": "ascn-unexpanded",
-      "note": "Carried forward, not re-measured this round."
-    },
-    {
-      "status": "open",
-      "severity": "S3",
-      "id": "map-share-1200x720",
-      "note": "Carried forward, not re-measured this round."
-    },
-    {
-      "status": "open",
-      "severity": "S3",
-      "id": "drawer-stays-open",
-      "note": "Carried forward, not re-measured this round."
+      "status": "verified",
+      "id": "neighboring-heading-sizes",
+      "note": "The regional haze total and rain, water and atmosphere heading both compute to 14 px. The drawer heading fits and the document has no horizontal overflow at the tested widths."
     }
   ],
   "verified": [
-    "City watch in '#atlas-menu .atlas-menu-body' at 320/390/430, id and en: 278/334/334px wide, equal to the full-width rows below it (live: 135/163/163px, one of two columns). Open height 200-220px against 284-364px on live; reading grid 138px or 166px cells against 66.5px.",
-    "Every other menu row has the same rectangle as live at 320/390/430/431/1440 in both languages. No horizontal overflow (menu scrollWidth = clientWidth, document overflow 0), no clipped text, no reading outside the menu, no page errors.",
-    "Embedded Data-and-sources drawer on / at 390 and 1440: every rectangle identical to live (the watch was already full width there; that parent is display:block).",
-    "Refusal audit: passes on this tree; fails with the property removed; fails on live, where the CSS is not deployed.",
-    "Reflow audit: passes on this tree and on live. Hidden watch outside the menu fails; hidden watch inside the menu fails; removing the live popup offset fails.",
-    "Mutations were served through Playwright route interception. No product file was edited; git status clean before this receipt."
+    "Independent Chromium browser run passed at 320 Indonesian and at 390, 1024 and 1440 in Indonesian and English, with reduced motion enabled and no uncaught page errors.",
+    "The standalone map rectangles were 320×689, 390×793, 1024×713 and 1440×845 respectively. The watched place camera reached the supplied coordinates at zoom 11 in each case.",
+    "Watch dates and rainfall forecasts are distinctly labelled in both languages. Observation shows the source, date in UTC, and the missing-pixel caution.",
+    "Browser screenshots were inspected at all four viewport widths. The map remains the visual entry with controls and the observation panel on its edge."
   ],
   "keptOnPurpose": [
-    {
-      "item": "Quick-jump '+' wraps at 320",
-      "styleLine": "builder's stated choice, round 2"
-    }
+    "Quick jump label wraps at 320 as previously reviewed."
   ],
   "unverified": [
-    "No real phone or simulator; Chrome channel only.",
-    "3D buildings and waterways tiles 404 on the dev server.",
-    "Dark and high-contrast themes; keyboard and screen reader.",
-    "City watch with live readings at 320 (dev server returned 'Not retrieved' except one 390 en run); longest real reading strings in id.",
-    "scripts/audit-rendered.mjs as a whole was not run, only its two changed functions.",
-    "The four carried S3s were not re-measured.",
-    "Native-speaker Indonesian check."
+    "Watch, observation, and fire API inputs were injected fixtures. The local browser test did not verify production PMTiles, satellite imagery availability, or a physical phone.",
+    "Complete loaded, loading, empty and refused state matrix across all lenses and dashboard dialogs, screen-reader semantics, and native-speaker translation review."
   ],
   "tools": {
-    "slopCheck": "not rerun this round",
-    "playwright": "chrome channel; scratch scripts w1.mjs, w2.mjs, w3.mjs"
+    "browser": "Chromium through Playwright",
+    "captures": "/private/tmp/jakarta-independent.Lic1cu"
   }
 }
