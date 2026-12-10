@@ -1659,11 +1659,11 @@ function focusWatch(topic) {
   const menu = watch.closest('#atlas-menu');
   watch.open = false;
   if (menu) menu.open = false;
-  const observation = document.querySelector('#atlas-observation-hud summary');
-  const next = topic !== 'traffic' && observation?.checkVisibility()
-    ? observation
-    : (menu || watch).querySelector('summary');
-  next?.focus({ preventScroll: true });
+  const hud = document.getElementById('atlas-observation-hud');
+  const observation = topic !== 'traffic'
+    ? [...(hud.querySelectorAll?.('summary, a') || [])].find(control => control.checkVisibility())
+    : null;
+  (observation || (menu || watch).querySelector('summary'))?.focus({ preventScroll: true });
   const place = watchPlace(topic);
   if (place && mapInstance) {
     mapInstance.flyTo({ center: [place.lng, place.lat], zoom: topic === "flood" ? 11 : 13, pitch: currentView === "2d" ? 0 : 55, bearing: currentView === "2d" ? 0 : -18, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300, essential: false });
@@ -1732,9 +1732,11 @@ function setupResponsiveControls() {
     if (event.key !== 'Escape') return;
     const selectors = '.atlas-menu[open], .atlas-about[open], .atlas-extra-controls[open], .atlas-environment-details[open], .atlas-watch-notices[open], .atlas-watch-shell[open], .atlas-hud-details[open], .atlas-embedded-drawer[open], #atlas-lens-evidence[open], .atlas-quick-details[open], .atlas-layers details[open]';
     document.querySelectorAll(selectors).forEach(details => {
+      const summary = details.querySelector('summary');
+      if (details.classList.contains('atlas-hud-details') && !summary?.checkVisibility()) return;
       const focused = details.contains(document.activeElement);
       details.open = false;
-      if (focused) details.querySelector('summary')?.focus();
+      if (focused) summary?.focus();
     });
   });
 }
