@@ -26,7 +26,7 @@ The two owner-supplied documents are adopted in `docs/ANTI-SLOP-DESIGN.md` and p
 
 `/root/independent_design_audit` inspected live and localhost at1440,1024,390px and reviewed the implementation without editing it. The reviewer found the anchor, canvas-font and time-label defects after the first pass; all three were fixed and rechecked. Final verdict: all seven categories checked, no blocking regression in reviewed changes. Actual wind play/pause changed aria-pressed true→false. At390, page widths remain390; the root masthead remains23px, standalone atlas header24px; Research's bar37px.
 
-Saved before/after receipts are in `docs/design-audit-2026-10-18/`. Source and time variation between frames is expected for real publisher/model feeds; screenshots are layout receipts, not controlled comparisons of weather.
+Saved before/after receipts are in [docs/design-audit-2026-10-18/](https://github.com/Nonarkara/jakarta-dashboard/tree/3f04800e5ce54e2862b2a28d379031890321ddd7/docs/design-audit-2026-10-18). Source and time variation between frames is expected for real publisher/model feeds; screenshots are layout receipts, not controlled comparisons of weather.
 
 ## Limits
 

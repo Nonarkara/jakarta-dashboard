@@ -1,1 +1,0 @@
-PASS real-browser census readiness: delayed-DOM fixture passes without animation frames; original RAF dependency fails

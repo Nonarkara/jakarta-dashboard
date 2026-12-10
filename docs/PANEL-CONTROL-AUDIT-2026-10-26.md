@@ -140,7 +140,7 @@ which one it had not checked. It counts skips now, and fails on them.
 | Live air panel, disclosures open | 4 controls, **0 slabs** |
 | `npm run release` | exit 0 — `jakarta-atlas-20261026-1792977256-b87cfd4` |
 
-The live measurements are in `docs/panel-control-2026-10-26/panel-controls-live.json`;
+The live measurements are in [docs/panel-control-2026-10-26/panel-controls-live.json](https://github.com/Nonarkara/jakarta-dashboard/blob/3f04800e5ce54e2862b2a28d379031890321ddd7/docs/panel-control-2026-10-26/panel-controls-live.json);
 the pixels are `traffic-panel-open-1440.png`, `traffic-channels-after-1440.png`
 and `air-panel-open-1440.png`.
 

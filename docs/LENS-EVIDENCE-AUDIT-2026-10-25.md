@@ -25,7 +25,7 @@ of 3,885 mapped features, the legend of their kinds, the gauge inventory, the
 polder budget and the retry chip. The reader got the hydrography map and a
 rail whose first tab read "Lihat bukti" among fourteen lens buttons.
 
-Evidence: `docs/lens-evidence-2026-10-25/deep-link-before-1440.png`,
+Evidence: [docs/lens-evidence-2026-10-25/deep-link-before-1440.png](https://github.com/Nonarkara/jakarta-dashboard/blob/3f04800e5ce54e2862b2a28d379031890321ddd7/docs/lens-evidence-2026-10-25/deep-link-before-1440.png),
 `deep-link-before-390.png`, `panel-before-1440.json`.
 
 **2. Four lenses opened their evidence and the water lens did not.** Rain,
@@ -53,7 +53,7 @@ the panel itself, by hand, on the line before every measurement — so its "5
 viewports × 6 lenses" verdict described a state no reader is given.
 `scripts/audit-rendered.mjs` audited `/atlas`, which opens on the city lens,
 and never visited a lens deep link at all. The receipt's own published
-screenshot, `docs/water-recovery-2026-10-25/live-1440.png`, shows the
+screenshot, [docs/water-recovery-2026-10-25/live-1440.png](https://github.com/Nonarkara/jakarta-dashboard/blob/3f04800e5ce54e2862b2a28d379031890321ddd7/docs/water-recovery-2026-10-25/live-1440.png), shows the
 hand-made state: the panel open and the budget section open, two clicks past
 the link.
 
@@ -133,7 +133,7 @@ evidence of the defect above.
 | Live traffic lens, 1440 | panel **open** |
 | `node scripts/geometry-audit.mjs` (live) | **PASS** — 5 viewports × 6 lenses, no overlap, no sideways overflow, touch targets held, exit 0 — with the new "the deep link arrived open" assertion passing for the water lens at 1440 |
 
-The live measurements are in `docs/lens-evidence-2026-10-25/panel-after-live.json`;
+The live measurements are in [docs/lens-evidence-2026-10-25/panel-after-live.json](https://github.com/Nonarkara/jakarta-dashboard/blob/3f04800e5ce54e2862b2a28d379031890321ddd7/docs/lens-evidence-2026-10-25/panel-after-live.json);
 the pixels are `deep-link-after-waterways-1440.png`,
 `deep-link-after-waterways-1024.png`, `deep-link-after-waterways-390.png` and
 `deep-link-after-traffic-1440.png`.
