@@ -14,7 +14,8 @@
 - **Open owner items:**
   - Walkthrough with Indonesian friend in Jakarta + three pilot gaps
   - Agency data-use terms & better elevation source (BIG DEMNAS / LiDAR)
-  - Remaining `docs/PLAN-2026-12-09.md` items: U8 Step B type-size merges (with screenshots), P5 full lens-by-lens walkthrough, P6 i18n expansion, P7 keyboard/focus-trap/reduced-motion pass, H2 evidence-archive cleanup (`docs/` is ~256 MB)
+  - U8 merged the 15 px atlas headings into the 14 px token. P5–P7 walkthrough evidence covers all 16 lens selections and eight menu dialogs at 390 px and 1440 px in both languages, with controlled refusal and City watch tests. Further type-size merges and the full simulated provider-state matrix still need evidence.
+  - H2 moved 18 dated evidence folders to the verified `evidence-archive` ref. The [documentation index](docs/INDEX.md) pins their original paths, and `docs/` uses about 95 MB on disk.
 
 ## Coastal forecast and land-cover evidence · 15 October 2026
 
