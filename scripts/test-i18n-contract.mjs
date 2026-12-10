@@ -11,20 +11,27 @@ heading.attrs['aria-label']='Data & sources';
 const body=new Element('BODY',[heading,new Element('P',[dynamic])]), title=new Element('TITLE',[text('JKTx 3D Atlas -- Jakarta block by block')]);
 let mutation, ready;
 const select=new Element('SELECT');
+const researchLinks=[new Element('A'),new Element('A')];
 const window={location:{search:''},dispatchEvent(){}};
-const document={body,documentElement:{},querySelector:()=>title,getElementById:()=>select,addEventListener:(_e,fn)=>{ready=fn;}};
+const document={body,documentElement:{},querySelector:()=>title,querySelectorAll:()=>researchLinks,getElementById:()=>select,addEventListener:(_e,fn)=>{ready=fn;}};
 const context=vm.createContext({window,document,URLSearchParams,localStorage:{getItem:()=>null,setItem(){}},CustomEvent:class{},MutationObserver:class{constructor(fn){mutation=fn;}observe(){}}});
 vm.runInContext(fs.readFileSync(new URL('../public/translations.js',import.meta.url),'utf8'),context);
 vm.runInContext(fs.readFileSync(new URL('../public/i18n.js',import.meta.url),'utf8'),context);ready();
 assert.equal(document.documentElement.lang,'id');assert.equal(node.nodeValue,'Data dan sumber');assert.equal(heading.attrs['aria-label'],'Data dan sumber');assert.equal(dynamic.nodeValue,'Kualitas udara · model');
 window.AtlasLanguage.set('en');assert.equal(node.nodeValue,'Data & sources');assert.equal(dynamic.nodeValue,'Air quality · model');
+assert.deepEqual(researchLinks.map(link=>link.href),['/research?lang=en','/research?lang=en']);
 window.AtlasLanguage.set('id');dynamic.nodeValue='Air-quality feed unavailable or invalid. Retained values, if any, are marked last retrieved.';mutation([{type:'characterData',target:dynamic}]);
+assert.deepEqual(researchLinks.map(link=>link.href),['/research?lang=id','/research?lang=id']);
 assert.match(dynamic.nodeValue,/tidak tersedia/);window.AtlasLanguage.set('en');assert.equal(dynamic.nodeValue,'Air-quality feed unavailable or invalid. Retained values, if any, are marked last retrieved.');
 const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8').replace(/<!--[^]*?-->|<script[^]*?<\/script>|<noscript[^]*?<\/noscript>/g,'');
 const brands=new Set(['Jx','JKTx','EN','Overture Maps','Google Open Buildings 2.5D Temporal','Google Open Buildings','GHSL','Esri World Imagery','OpenStreetMap','Open-Meteo / CAMS','Open-Meteo','RainViewer','NASA GIBS','JMA Himawari','GDACS','and','OpenStreetMap / ODbL','JKTx 3D Atlas -- jakarta.nonarkara.org --','Bahasa Indonesia','English']);
 const missing=[];
 for(const match of html.matchAll(/>([^<>]+)</g)){const s=match[1].replace(/\s+/g,' ').trim().replaceAll('&amp;','&');if(/[A-Za-z]/.test(s)&&!brands.has(s)&&!(s in window.ATLAS_ID))missing.push(s);}
 assert.deepEqual(missing,[],'every static English interface string must have Indonesian');
+const insight = JSON.parse(fs.readFileSync(new URL('../public/data/jakarta-v1/insight.json',import.meta.url)));
+for (const description of Object.values(insight.confidence.sources)) {
+  assert.ok(Object.hasOwn(window.ATLAS_ID,description),'height-source descriptions need a complete Indonesian translation');
+}
 console.log('PASS bilingual contract: complete static catalog, default Indonesian, reversible English, dynamic outage updates and accessible names');
 
 const workerSource = fs.readFileSync(new URL('../src/index.ts',import.meta.url),'utf8');

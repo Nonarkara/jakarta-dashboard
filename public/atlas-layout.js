@@ -60,6 +60,7 @@
   if (watch) tools.append(watch);
   const researchLink = document.createElement('a');
   researchLink.className = 'atlas-research-link';
+  researchLink.dataset.atlasResearch = '';
   researchLink.href = '/research';
   researchLink.textContent = 'Research';
   // Embedded, the dashboard masthead (and its phone Menu) already links the
@@ -104,14 +105,29 @@
     };
     const reveal = (button) => {
       const left = button.offsetLeft, right = left + button.offsetWidth;
-      if (left < strip.scrollLeft || right > strip.scrollLeft + strip.clientWidth) {
-        strip.scrollLeft = left - (strip.clientWidth - button.offsetWidth) / 2;
+      const evidenceWidth = document.querySelector('#atlas-lens-evidence > summary').offsetWidth;
+      if (left < strip.scrollLeft + evidenceWidth || right > strip.scrollLeft + strip.clientWidth) {
+        strip.scrollLeft = left - evidenceWidth - (strip.clientWidth - evidenceWidth - button.offsetWidth) / 2;
       }
       update();
     };
     cue.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-scroll]');
-      if (button) strip.scrollBy({ left: Number(button.dataset.scroll) * strip.clientWidth * 0.8, behavior: 'smooth' });
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (button) strip.scrollBy({ left: Number(button.dataset.scroll) * strip.clientWidth * 0.8, behavior: reduced ? 'instant' : 'smooth' });
+    });
+    const lenses = [...strip.querySelectorAll('button[data-lens]')];
+    strip.addEventListener('focusin', ({ target }) => {
+      if (lenses.includes(target)) reveal(target);
+    });
+    strip.addEventListener('keydown', (event) => {
+      const index = lenses.indexOf(event.target);
+      if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const step = event.key === 'ArrowLeft' ? -1 : 1;
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? lenses.length - 1
+        : (index + step + lenses.length) % lenses.length;
+      lenses[next].focus({ preventScroll: true });
     });
     strip.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);

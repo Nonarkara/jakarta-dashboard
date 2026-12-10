@@ -19,6 +19,7 @@ const feeds = {
 function element() {
   return { dataset: {}, hidden: false, style: {}, textContent: '', innerHTML: '', listeners: {}, attrs: {}, children: [],
     classList: { toggle() {}, add() {}, remove() {} },
+    closest() { return null; }, querySelector() { return null; },
     scrollIntoView() {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(k, cb) { this.listeners[k] = cb; }, appendChild(el) { this.children.push(el); }, append(...nodes) { this.children.push(...nodes); } };
 }
 class FakeMap {

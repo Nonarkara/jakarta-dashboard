@@ -1387,11 +1387,20 @@ function selectedEnvironmentProduct() {
 function renderObservationHud(product) {
   const hud = document.getElementById('atlas-observation-hud');
   if (!hud) return;
+  const previous = hud.querySelector?.('details');
+  const sameProduct = product && hud.dataset.product === product.id;
+  const focusedControl = sameProduct && previous && hud.contains(document.activeElement) ? document.activeElement.tagName : '';
+  const wasOpen = previous?.open;
   hud.hidden = !product;
+  hud.dataset.product = product?.id || '';
   const names = { himawari: 'Himawari infrared clouds', radar: 'Rain radar', 'surface-water': 'Satellite surface water / flood', aerosol: 'Satellite aerosol optical depth', 'satellite-rain': 'Satellite rainfall estimate', 'true-colour': 'Visible satellite imagery', 'night-lights': 'Night lights · corrected daily', 'night-lights-2016': 'Night lights · 2016 composite', 'aerosol-viirs': 'VIIRS Deep Blue aerosol', 'aerosol-index': 'OMPS absorbing aerosol index' };
   hud.innerHTML = product ? '<details class="atlas-hud-details"><summary>Observation</summary><div><strong>' + escapeHtml(names[product.id] || product.layer || product.id) + '</strong><span>' + escapeHtml(product.source + ' · ' + product.tier) + '</span><span>' + escapeHtml((product.date || 'unknown') + ' UTC') + '</span><span>Missing pixels are not an all-clear.</span><a href="#atlas-environment">Data &amp; sources</a></div></details>' : '';
   const disclosure = hud.querySelector?.('details');
-  if (disclosure) disclosure.open = !window.matchMedia('(max-width: 700px)').matches;
+  if (disclosure) {
+    disclosure.open = sameProduct && previous ? wasOpen : !window.matchMedia('(max-width: 700px)').matches;
+    const control = focusedControl === 'SUMMARY' ? 'summary' : focusedControl === 'A' ? 'a' : '';
+    if (control) disclosure.querySelector(control)?.focus({ preventScroll: true });
+  }
 }
 function renderEnvironmentEvidence(product) {
   const evidence = document.getElementById('atlas-environment-evidence'), legend = document.getElementById('atlas-environment-legend');
@@ -1576,8 +1585,12 @@ function renderCityWatch() {
   const browserWettest = (rainfallData?.points || []).filter(p => Number.isFinite(p.next24hMm)).sort((a, b) => b.next24hMm - a.next24hMm)[0];
   const workerWettest = watchPlace("flood");
   const wettest = workerWettest && Number.isFinite(workerWettest.next24hMm) ? workerWettest : browserWettest || workerWettest;
-  const rainBit = wettest && Number.isFinite(wettest.next24hMm) ? fmtNum(wettest.next24hMm, 1) + " mm / 24 h" : "Rain unavailable";
-  const satBit = water?.available && water.date ? water.date : "Satellite day unavailable";
+  const rainBit = Number.isFinite(wettest?.next24hMm)
+    ? lensText('Forecast ', 'Prakiraan ') + fmtNum(wettest.next24hMm, 1) + lensText(' mm / 24 h', ' mm / 24 jam')
+    : lensText('Rain forecast unavailable', 'Prakiraan hujan tidak tersedia');
+  const satBit = water?.available && water.date
+    ? lensText('Satellite ', 'Satelit ') + water.date
+    : lensText('Satellite day unavailable', 'Tanggal satelit tidak tersedia');
   watchValue("atlas-watch-flood-value", satBit + " · " + rainBit);
   const dirtiest = (watchData.places || []).filter(p => p.air?.available && p.air.usAqi != null).sort((a, b) => b.air.usAqi - a.air.usAqi)[0];
   watchValue("atlas-watch-air-value", dirtiest ? "US AQI " + dirtiest.air.usAqi + ", PM2.5 " + (dirtiest.air.pm25 == null ? "unavailable" : fmtNum(dirtiest.air.pm25, 0) + " µg/m³") : "Air sample unavailable");
@@ -1635,9 +1648,22 @@ async function refreshCityWatch(force) {
 }
 function focusWatch(topic) {
   stopMapMotion();
-  const layer = { flood: "surface-water", air: "aerosol", wind: "himawari" }[topic];
+  const layer = { air: "aerosol", wind: "himawari" }[topic];
   const select = document.getElementById("atlas-environment-layer");
+  if (topic === 'flood') {
+    document.getElementById('atlas-lens-evidence').open = false;
+    void selectCityLens('water', { moveCamera: false });
+  }
   if (layer && select) { select.value = layer; applyEnvironmentOverlay(); }
+  const watch = document.getElementById('atlas-watch-shell');
+  const menu = watch.closest('#atlas-menu');
+  watch.open = false;
+  if (menu) menu.open = false;
+  const observation = document.querySelector('#atlas-observation-hud summary');
+  const next = topic !== 'traffic' && observation?.checkVisibility()
+    ? observation
+    : (menu || watch).querySelector('summary');
+  next?.focus({ preventScroll: true });
   const place = watchPlace(topic);
   if (place && mapInstance) {
     mapInstance.flyTo({ center: [place.lng, place.lat], zoom: topic === "flood" ? 11 : 13, pitch: currentView === "2d" ? 0 : 55, bearing: currentView === "2d" ? 0 : -18, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300, essential: false });
@@ -1704,7 +1730,7 @@ function setupResponsiveControls() {
   });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    const selectors = '.atlas-menu[open], .atlas-about[open], .atlas-extra-controls[open], .atlas-environment-details[open], .atlas-watch-notices[open], .atlas-watch-shell[open], .atlas-embedded-drawer[open], #atlas-lens-evidence[open], .atlas-quick-details[open], .atlas-layers details[open]';
+    const selectors = '.atlas-menu[open], .atlas-about[open], .atlas-extra-controls[open], .atlas-environment-details[open], .atlas-watch-notices[open], .atlas-watch-shell[open], .atlas-hud-details[open], .atlas-embedded-drawer[open], #atlas-lens-evidence[open], .atlas-quick-details[open], .atlas-layers details[open]';
     document.querySelectorAll(selectors).forEach(details => {
       const focused = details.contains(document.activeElement);
       details.open = false;
@@ -2136,13 +2162,13 @@ function renderGreenPanel(data) {
       row.kota.replace('Kota Adm. Jakarta ', ''),
       fmtNum(row.greenHa, 0) + ' ha',
       Number.isFinite(row.greenSharePct)
-        ? row.greenSharePct + '% ' + lensText('of borough area', 'luas borough') + ' · ' + row.polygons + ' ' + lensText('polygons', 'poligon')
-        : lensText('no borough area published', 'luas borough tidak dipublikasikan')));
+        ? row.greenSharePct + '% ' + lensText('of borough area', 'luas wilayah kota') + ' · ' + row.polygons + ' ' + lensText('polygons', 'poligon')
+        : lensText('no borough area published', 'luas wilayah kota tidak dipublikasikan')));
   }
   body.append(table);
   body.append(lensSource('Jakarta Satu green-space reference · ' + data.checkedAt +
     ' · ' + data.green.unknownKindPolygons + ' ' + lensText('polygons with an unstated category', 'poligon tanpa kategori') +
-    ' · ' + data.green.unresolvedFeatures + ' ' + lensText('rows not placed in any borough', 'baris tidak masuk borough mana pun')));
+    ' · ' + data.green.unresolvedFeatures + ' ' + lensText('rows not placed in any borough', 'baris tanpa wilayah kota')));
 }
 
 function renderCoveragePanel(data) {
@@ -2161,7 +2187,7 @@ function renderCoveragePanel(data) {
       lensText('rain gauges', 'curah hujan') + ' ' + row.arrGauges + ' · ' +
       lensText('pumps', 'pompa') + ' ' + row.pumps +
       (row.floodgates === null
-        ? ' · ' + lensText('floodgates not placed by borough', 'pintu air tidak terpetakan per borough')
+        ? ' · ' + lensText('floodgates not placed by borough', 'pintu air tidak terpetakan per wilayah kota')
         : ' · ' + lensText('floodgates', 'pintu air') + ' ' + row.floodgates)));
   }
   body.append(table);
@@ -2461,7 +2487,7 @@ function renderLensEvidence() {
   }
 }
 const ALL_LENSES = ['city','waterways','traffic','arrival','exposure','confidence','green','coverage','rain','radar','cloud','water','recurring','air','haze','night'];
-async function selectCityLens(lens) {
+async function selectCityLens(lens, { moveCamera = true } = {}) {
   if (!ALL_LENSES.includes(lens)) return;
   stopWaterPlayback();
   observationController?.clear();
@@ -2599,7 +2625,7 @@ async function selectCityLens(lens) {
   } else if (lens === 'night') {
     mapInstance.flyTo({center:[106.83,-6.20], zoom:9, pitch:0, bearing:0});
   } else if (['radar','cloud','water','recurring'].includes(lens)) {
-    mapInstance.flyTo({center:[106.83,-6.20], zoom:9.3, pitch:currentView === '2d' ? 0 : 35, bearing:0});
+    if (moveCamera) mapInstance.flyTo({center:[106.83,-6.20], zoom:9.3, pitch:currentView === '2d' ? 0 : 35, bearing:0});
   } else flyToArea('sudirman-thamrin', {updateHash:false});
   renderLensEvidence();
 }

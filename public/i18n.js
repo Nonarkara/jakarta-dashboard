@@ -43,6 +43,7 @@
     if (toggle) { const other = language === 'id' ? 'en' : 'id'; toggle.textContent = other.toUpperCase(); toggle.lang = other; toggle.setAttribute('aria-label', language === 'id' ? 'Ganti ke bahasa Inggris' : 'Switch to Indonesian'); }
     const dashboardLink=document.getElementById('atlas-dashboard-link');
     if(dashboardLink)dashboardLink.href='/?lang='+language;
+    for (const link of document.querySelectorAll('[data-atlas-research]')) link.href = '/research?lang=' + language;
     visit(document.body); visit(document.querySelector('title'));
     const description = document.querySelector('meta[name="description"]');
     if (description) update(description, 'content');

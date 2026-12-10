@@ -2,6 +2,12 @@
 // Ported from the hcmc-3d-atlas Vietnamese catalog. Keep keys identical to the
 // English strings in index.html, app.js and the Worker's watch statements.
 window.ATLAS_ID = {
+  "A height tagged on the building record.": "Tinggi yang tercantum pada catatan bangunan.",
+  "A published height for a named landmark outline.": "Tinggi yang dipublikasikan untuk tapak tengara bernama.",
+  "Satellite-derived height for this individual footprint, 2023.": "Tinggi tapak ini diperkirakan dari data satelit tahun 2023.",
+  "Floor count multiplied by 3.3 m; the count is observed, the per-floor height is assumed.": "Jumlah lantai yang teramati dikalikan dengan asumsi tinggi 3,3 m per lantai.",
+  "Built-up height averaged over the surrounding 100 m cell, 2018; not this building.": "Rata-rata tinggi bangunan dalam sel 100 m di sekitarnya pada 2018. Angka ini mewakili sel tersebut.",
+  "Unknown height, rendered flat. Legacy archive records retain a class default, not a measurement or satellite signal.": "Tinggi tidak diketahui dan tapak ditampilkan datar. Arsip lama menyimpan nilai baku kelas tanpa pengukuran atau sinyal satelit.",
   "day": "hari", "500 m imagery": "citra 500 m",
   "Night lights": "Cahaya malam",
   "Night lights · corrected daily": "Cahaya malam · harian terkoreksi",
