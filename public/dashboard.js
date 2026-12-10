@@ -84,7 +84,7 @@ function renderWeather(){
  // the readings; a station that differs keeps its own envelope.
  const rows=points.map(p=>({p,row:nextWeatherPoint(p,Date.now())||p.forecast.at(-1)}));
  const shared=rows.every(r=>r.row.validAt===rows[0].row.validAt&&r.row.issuedAt===rows[0].row.issuedAt);
- const envelope=row=>evidence('BMKG',t('prakiraan resmi','official forecast'),row.validAt)+'<p>'+t('Terbit','Issued')+': '+esc(date(row.issuedAt))+'</p>';
+ const envelope=row=>evidence('BMKG',t('prakiraan resmi','official forecast'),row.validAt)+'<p class="meta">'+t('Terbit','Issued')+': '+esc(date(row.issuedAt))+'</p>';
  $('weather-summary').innerHTML=points.length?(shared?envelope(rows[0].row):'')+rows.map(({p,row})=>'<div class="reading"><div class="reading-top"><strong>'+esc(p.name)+'</strong><strong>'+num(row.temperatureC)+' °C</strong></div><p>'+esc(window.CivicLanguage.admin(p.kota,lang))+' · '+esc(lang==='id'?row.conditionId:row.conditionEn)+'</p>'+(shared?'':envelope(row))+'</div>').join(''):unavailable('/api/jakarta/weather');
  const value=$('forecast-location').value;
  $('forecast-location').innerHTML=points.map(p=>'<option value="'+esc(p.code)+'">'+esc(p.name+' · '+window.CivicLanguage.admin(p.kota,lang))+'</option>').join('');
