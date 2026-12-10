@@ -335,7 +335,8 @@ async function measure() {
       const r = el.getBoundingClientRect();
       return r.height < 24 || r.width < 24;
     }).length;
-    const landmarks = { main: !!document.querySelector("main"), h1: !!h1, nav: !!document.querySelector("nav"), canvas: document.querySelectorAll("canvas").length };
+    const embedded = document.querySelector('#city-map')?.contentDocument;
+    const landmarks = { main: !!document.querySelector("main"), h1: !!h1, nav: !!document.querySelector("nav"), canvas: document.querySelectorAll("canvas").length + (embedded?.querySelectorAll('canvas').length ?? 0) };
 
     return {
       vw, vh,
@@ -375,30 +376,15 @@ for (const route of ROUTES) {
       if (route.lens) {
         await page.waitForFunction(lens => document.body.dataset.lens === lens, route.lens, { timeout: 15000 });
       }
-      // Atlas route (/atlas, /atlas?lens=...): serves index.html with MapLibre directly.
-      // Wait for the loading overlay (#atlas-map-loading) to be hidden - max 4.5s per app.js.
-      if (route.path.startsWith("/atlas")) {
-        try {
-          await page.waitForFunction(() => {
-            const el = document.getElementById('atlas-map-loading');
-            return !el || el.hidden || el.style.display === 'none' || el.offsetParent === null;
-          }, { timeout: 30000 });
-          // Extra settle time for map render
-          await page.waitForTimeout(3000);
-        } catch {
-          await page.waitForTimeout(10000);
-        }
-      } else if (route.path === "/") {
-        // Dashboard route: map is in iframe #city-map, signals via postMessage
-        try {
-          await page.waitForFunction(() => {
-            const status = document.getElementById('map-status');
-            return status && (status.textContent.includes('ready') || status.textContent.includes('siap'));
-          }, { timeout: 60000 });
-        } catch {
-          await page.waitForSelector('#city-map', { state: 'attached', timeout: 30000 });
-          await page.waitForTimeout(10000);
-        }
+      const mapSurface = route.path === '/' ? page.frameLocator('#city-map')
+        : route.path.startsWith('/atlas') ? page : null;
+      const canvas = mapSurface?.locator('#atlas-map canvas.maplibregl-canvas');
+      const loading = mapSurface?.locator('#atlas-map-loading');
+      if (mapSurface) {
+        // The dashboard bridge can report ready before its embedded map has painted.
+        await canvas.waitFor({ state: 'visible', timeout: 45000 });
+        await loading.waitFor({ state: 'hidden', timeout: 45000 });
+        await page.waitForTimeout(3000);
       } else {
         await page.waitForTimeout(route.wait ?? 5000);
       }
@@ -407,6 +393,9 @@ for (const route of ROUTES) {
       // The atlas is a live 3D map on software GL, and the screenshot waits
       // for the frame. It gets room rather than a lower quality.
       await page.screenshot({ path: shot, timeout: 180000 });
+      if (mapSurface && (!await canvas.isVisible() || await loading.isVisible())) {
+        throw new Error('Map became unavailable during evidence capture');
+      }
       rows.push({ route: route.name, path: route.path, ...v, ...m, shot, unverified: null });
       console.log(`  · ${route.name} @${v.w}×${v.h} — chrome ${m.chrome.topPx}px/${m.chrome.topPct}% top, first action ${m.task.firstAction ? m.task.firstAction.y + "px" : "none"}`);
     } catch (e) {
