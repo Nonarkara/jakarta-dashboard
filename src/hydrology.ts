@@ -82,8 +82,10 @@ export async function handleHydrology(request: Request, env: Env): Promise<Respo
     if(!/^[0-9a-f-]{36}$/.test(camera||'')||! /^(index\.m3u8|segment\/\d{1,10}\/file\.ts)$/.test(asset))return new Response('invalid stream',{status:400});
     const catalogResponse=await env.ASSETS.fetch(new Request('https://jakarta.nonarkara.org/data/jakarta-v1/toll-cameras.json'));
     if(!catalogResponse.ok)return new Response('catalog unavailable',{status:503});
-    const catalog=await catalogResponse.json() as {streams:Array<{url:string}>};
-    const source=catalog.streams?.find(row=>row.url===`https://jmlive.jasamarga.com/hls/2/${camera}/index.m3u8`);
+    // A malformed catalogue is a 503 the page can explain, not a Worker 500.
+    const catalog=await catalogResponse.json().catch(()=>null) as {streams?:unknown}|null;
+    if(!Array.isArray(catalog?.streams))return new Response('catalog unavailable',{status:503});
+    const source=(catalog.streams as Array<{url?:unknown}>).find(row=>row?.url===`https://jmlive.jasamarga.com/hls/2/${camera}/index.m3u8`) as {url:string}|undefined;
     if(!source)return new Response('unknown camera',{status:404});
     try {
       const response=await fetch(source.url.replace('index.m3u8',asset),{signal:AbortSignal.timeout(15000),headers:{accept:asset==='index.m3u8'?'application/vnd.apple.mpegurl, application/x-mpegURL, */*':'video/mp2t, */*','user-agent':'JakartaCivicDashboard/1.0 (https://jakarta.nonarkara.org)'}});

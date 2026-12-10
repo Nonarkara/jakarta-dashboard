@@ -20,9 +20,10 @@ try {
 const t = (en, id) => (lang === 'en' ? en : id);
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString(lang === 'en' ? 'en-GB' : 'id-ID', { maximumFractionDigits: d, minimumFractionDigits: d }) : '—');
 const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
-// One reader for every response. A refused request throws a refusal that
-// carries its retry window, so the page below can say what happened instead
-// of calling the model unavailable.
+// Reader for the site's own static files (/data/...). The rate limiter only
+// covers /api/, so these cannot be refused; a missing file yields null and the
+// figure it feeds prints "—". Live /api/ calls below catch the refusal and say
+// what happened (see the synoptic loader).
 const json = (url) => fetch(url, { signal: AbortSignal.timeout(35000) }).then((r) => readJson(r)).catch(() => null);
 const renders = [];
 function applyLang() {

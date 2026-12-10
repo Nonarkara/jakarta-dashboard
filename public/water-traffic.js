@@ -214,7 +214,8 @@ export function createController(map,{text:t,active,buildTag}) {
     context.landCover(section(body,'Land cover · WorldCover 2021','Tutupan lahan · WorldCover 2021'));
     const measure=section(body,'Incoming water · gauges & volume','Air masuk · pos & volume');
     measure.append(el('p',t('Loading publisher readings…','Memuat pembacaan penerbit…')));
-    comparison(section(body,'Satellite & model comparison','Perbandingan satelit & model'),token).catch(()=>{});
+    const compareBox=section(body,'Satellite & model comparison','Perbandingan satelit & model');
+    comparison(compareBox,token).catch(()=>{if(token===epoch&&!compareBox.childElementCount)compareBox.append(el('p',t('Satellite and model comparison unavailable.','Perbandingan satelit dan model tidak tersedia.')));});
     // A refused request is not a reading. The static reference below carries
     // gauge POSITIONS, and a position without a level still ends up counted as
     // "0 current levels · 58 without a usable level" — a claim about the

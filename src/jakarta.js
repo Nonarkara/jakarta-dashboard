@@ -10,7 +10,9 @@ export function utc(value) {
   return Number.isFinite(time)?new Date(time).toISOString():null;
 }
 const fresh = (stamp,age) => stamp && Date.now()-Date.parse(stamp)<=age && Date.parse(stamp)<=Date.now()+300000;
-function json(body,status=200){return Response.json(body,{status,headers:{'cache-control':status===200?'public, max-age=120':'no-store','access-control-allow-origin':'*'}});}
+// A 200 that admits it is incomplete (available:false) is not cached: the
+// missing part should be retried on the next request, not two minutes later.
+function json(body,status=200){return Response.json(body,{status,headers:{'cache-control':status===200&&body?.available!==false?'public, max-age=120':'no-store','access-control-allow-origin':'*'}});}
 
 // Minimal single-flight cache (inline, no relative import).
 const inFlight = new Map();
@@ -22,6 +24,18 @@ async function singleFlight(key, fetcher) {
   return promise;
 }
 
+// Read at most 2 MB and stop there, instead of reading everything and then
+// measuring it: a huge or endless body must not be held in memory.
+const MAX_PROVIDER_BYTES=2000000;
+async function boundedText(r){
+  if(Number(r.headers.get('content-length'))>MAX_PROVIDER_BYTES)throw Error('provider body oversized');
+  if(!r.body)return '';
+  const reader=r.body.getReader(),chunks=[];let size=0;
+  try{while(true){const c=await reader.read();if(c.done)break;size+=c.value.byteLength;if(size>MAX_PROVIDER_BYTES)throw Error('provider body oversized');chunks.push(c.value);}}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}
+  const bytes=new Uint8Array(size);let o=0;for(const c of chunks){bytes.set(c,o);o+=c.byteLength;}
+  return new TextDecoder().decode(bytes);
+}
 async function provider(url,ttl,xml=false){
   const key=new Request(url);const cache=globalThis.caches?.default;
   try{const hit=await cache?.match(key);if(hit)return await hit.json();}catch{}
@@ -32,7 +46,7 @@ async function provider(url,ttl,xml=false){
     try{
      const r=await fetch(url,{headers:{'User-Agent':'JakartaDashboard/1.0 (jakarta.nonarkara.org)'},signal:AbortSignal.timeout(12000)});
      if(!r.ok)return {available:false,error:'HTTP '+r.status,fetchedAt:new Date().toISOString()};
-     const text=await r.text();if(text.length>2000000||xml&&/<!DOCTYPE|<!ENTITY/i.test(text))throw Error('invalid provider body');
+     const text=await boundedText(r);if(xml&&/<!DOCTYPE|<!ENTITY/i.test(text))throw Error('invalid provider body');
      const result={available:true,body:xml?parser.parse(text):JSON.parse(text),fetchedAt:new Date().toISOString()};
      try{await cache?.put(key,Response.json(result,{headers:{'cache-control':`public, max-age=${ttl}`}}));}catch{}
      return result;
@@ -84,8 +98,12 @@ async function alerts(lang){
    if(u.origin!=='https://www.bmkg.go.id'||!new RegExp('^/alerts/nowcast/'+lang+'/[a-zA-Z0-9_-]+\\.xml$').test(u.pathname))return {available:false,alerts:[]};
    const d=await provider(u.href,180,true);return {available:d.available,alerts:d.available?normalizeCap(d.body,u.href):[]};
   }));
-  const available=!!fresh(publishedAt,3*3600000)&&results.every(r=>r.available);
-  return json({available,alerts:results.flatMap(r=>r.alerts),publishedAt,scope:'DKI Jakarta, Jawa Barat, Banten',source:'BMKG',sourceUrl,tier:'official-warning',fetchedAt:p.fetchedAt,error:available?null:'Stale bulletin or incomplete alert details'},available?200:503);
+  const isFresh=!!fresh(publishedAt,3*3600000),missing=results.filter(r=>!r.available).length,found=results.flatMap(r=>r.alerts);
+  const available=isFresh&&missing===0;
+  // One unreadable detail must not hide the warnings that were read: a fresh
+  // bulletin with at least one warning is a 200 that says how many are missing.
+  const status=available||(isFresh&&found.length)?200:503;
+  return json({available,alerts:found,missing,publishedAt,scope:'DKI Jakarta, Jawa Barat, Banten',source:'BMKG',sourceUrl,tier:'official-warning',fetchedAt:p.fetchedAt,error:available?null:isFresh?missing+' of '+results.length+' alert details unreadable':'Stale bulletin or incomplete alert details'},status);
 }
 export function normalizeQuake(body){
   const d=body?.Infogempa?.gempa;if(!d)return null;

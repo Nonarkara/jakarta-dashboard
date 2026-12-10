@@ -24,13 +24,26 @@ try {
   for (const path of ['/api/atlas/areas', '/api/atlas/buildings']) {
     for (const bbox of ['bad', '107,-6,106,-7', '106,,107,-6', '106,-7,107,100']) assert.equal((await request(path + '?bbox=' + bbox)).status, 400);
   }
+  { const d = await (await request('/api/atlas/districts')).json(); assert.equal(d.count, 5); assert.ok(d.districts.every(x => !('centroid' in x) && !('lat' in x) && !('lng' in x)), 'districts publish names, never an administrative centroid'); }
   for (const query of ['lng=106.8oops&lat=-6.2', 'lng=&lat=', 'lng=106.8&lat=-6.2no']) assert.equal((await request('/api/atlas/at-this-point?' + query)).status, 400);
+  // Elevation: only a bounded, real PNG is relabelled image/png and cached.
+  {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+    const before = globalThis.fetch;
+    for (const [body, status] of [[png, 200], [new TextEncoder().encode('<html>error</html>'), 502], [(() => { const big = new Uint8Array(2_000_001); big.set(png); return big; })(), 502]]) {
+      globalThis.fetch = async (u) => (String(u).includes('elevation-tiles-prod') ? new Response(body) : before(u));
+      const r = await request('/api/ground-elevation?z=13&x=6527&y=4237');
+      assert.equal(r.status, status, 'elevation tile of ' + body.length + ' bytes');
+      if (status === 200) assert.equal(new Uint8Array(await r.arrayBuffer())[1], 0x50, 'the PNG bytes are served');
+    }
+    globalThis.fetch = before;
+  }
   const outside = await request('/api/atlas/at-this-point?lng=106.7&lat=10.78');
   assert.equal(outside.status, 400); assert.equal((await outside.json()).error, 'out_of_jakarta_bbox');
 
   // Air quality comes straight from Open-Meteo; invalid rows never become zero AQI.
   air = [null, { latitude: -6.12, longitude: 106.88, current_units: { us_aqi: 'USAQI' }, current: { time: stamp, us_aqi: null } }];
-  assert.equal((await request('/api/atlas/air-quality')).status, 503, 'invalid data never becomes zero AQI');
+  { const r = await request('/api/atlas/air-quality'); assert.equal(r.status, 503, 'invalid data never becomes zero AQI'); const b = await r.json(); assert.equal(b.source, 'CAMS / Open-Meteo', 'the outage names its source'); assert.ok(b.tier && b.checkedAt, 'the outage carries tier and age'); }
   air = [-6.18, -6.12, -6.17, -6.27, -6.23].map((lat, i) => ({ latitude: lat, longitude: [106.83, 106.88, 106.75, 106.81, 106.90][i],
     utc_offset_seconds: 0, current_units: { pm2_5: 'µg/m³', pm10: 'µg/m³', us_aqi: 'USAQI' }, current: { time: stamp, pm2_5: 20, pm10: 30, us_aqi: i === 1 ? 160 : 0 } }));
   let rows = await (await request('/api/atlas/air-quality')).json();
@@ -67,6 +80,7 @@ try {
   response = await request('/api/health');
   assert.equal(response.status, 503); assert.equal((await response.json()).ok, false);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000');
   assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'self'/);
   assert.equal((await request('/api/atlas/areas', { method: 'POST' })).status, 405);
 } finally { globalThis.fetch = originalFetch; globalThis.caches = originalCaches; }

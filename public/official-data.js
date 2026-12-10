@@ -5,7 +5,7 @@ const sectorNames={transportation:['Transportasi','Transportation'],'sports-recr
 const referenceText=value=>window.CivicLanguage.text(value,lang);
 const referenceCost=value=>window.CivicLanguage.cost(value,lang);
 const sectorLabel=s=>sectorNames[s]?.[lang==='id'?0:1]||s;
-function publicLink(url,label){return '<a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(label)+' ↗</a>';}
+function publicLink(url,label){return safeHref(url)?'<a href="'+esc(safeHref(url))+'" target="_blank" rel="noopener">'+esc(label)+' ↗</a>':esc(label);}
 async function loadOfficialData(){
  if(officialLoad)return officialLoad;
  $('project-status').textContent=t('Memuat data penerbit…','Loading publisher data…');

@@ -57,10 +57,10 @@ const WATERWAYS_PMTILES_R2_KEY = "buildings/jakarta-waterways.pmtiles"; // scrip
 
 const ATLAS_VERSION = "1.0.0";
 
-// The API's rate limit. 180 requests a minute per address is far above what
-// one reader makes (the atlas and the research page together ask for about a
-// dozen) and far below what a script needs to burn the account's daily
-// quota. The window is one minute.
+// The API's rate limit: 600 requests a minute per address (matches the
+// native binding in wrangler.toml). A page load makes 4-9 API calls and does
+// not poll, so 600 leaves room for a whole office behind one NAT refreshing
+// together, and still stops a script burning the account's daily quota.
 const API_RATE_LIMIT = 600;
 const API_RATE_WINDOW_SECONDS = 60;
 
@@ -309,14 +309,16 @@ async function handleAreas(request: Request, env: Env): Promise<Response> {
 }
 
 async function handleDistricts(): Promise<Response> {
-  // Names and rough centroids only. No population or area figures: there is
-  // no verified, dated source wired in, and a rounded number would read as one.
+  // Names only. No point: an administrative centre is not a place anything
+  // happened, and a hand-rounded centroid would be used as a pin (house rule:
+  // no pin over a wrong pin). No population or area figures: there is no
+  // verified, dated source wired in, and a rounded number would read as one.
   const districts = [
-    { id: "pusat", nameEn: "Central Jakarta", nameId: "Jakarta Pusat", centroid: [106.8340, -6.1820] },
-    { id: "utara", nameEn: "North Jakarta", nameId: "Jakarta Utara", centroid: [106.8650, -6.1300] },
-    { id: "barat", nameEn: "West Jakarta", nameId: "Jakarta Barat", centroid: [106.7600, -6.1700] },
-    { id: "selatan", nameEn: "South Jakarta", nameId: "Jakarta Selatan", centroid: [106.8100, -6.2700] },
-    { id: "timur", nameEn: "East Jakarta", nameId: "Jakarta Timur", centroid: [106.9000, -6.2300] },
+    { id: "pusat", nameEn: "Central Jakarta", nameId: "Jakarta Pusat" },
+    { id: "utara", nameEn: "North Jakarta", nameId: "Jakarta Utara" },
+    { id: "barat", nameEn: "West Jakarta", nameId: "Jakarta Barat" },
+    { id: "selatan", nameEn: "South Jakarta", nameId: "Jakarta Selatan" },
+    { id: "timur", nameEn: "East Jakarta", nameId: "Jakarta Timur" },
   ];
   return jsonResponse({
     tool: "atlas.districts",
@@ -327,7 +329,7 @@ async function handleDistricts(): Promise<Response> {
       name: "curated static list in the worker",
       tier: "unverified-reference",
       observedAt: null,
-      note: "The five mainland kota administrasi of DKI Jakarta with approximate centroids. Not boundaries; Kepulauan Seribu is outside the atlas bbox.",
+      note: "The five mainland kota administrasi of DKI Jakarta, names only: no centroid or boundary is published; Kepulauan Seribu is outside the atlas bbox.",
     },
   });
 }
@@ -428,9 +430,34 @@ const WIND_SAMPLE_POINTS = [
   { lat: -6.33, lng: 106.77 }, { lat: -6.33, lng: 106.87 },
 ];
 const WIND_FIELD_MAX_CELLS = 12;
+// Read a response body but stop at maxBytes, instead of reading everything
+// and measuring afterwards: a huge or endless body is never held in memory.
+async function boundedBytes(response: Response, maxBytes: number): Promise<Uint8Array> {
+  if (Number(response.headers.get("content-length")) > maxBytes) throw new Error("body oversized");
+  if (!response.body) return new Uint8Array(0);
+  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const c = await reader.read();
+      if (c.done) break;
+      size += c.value.byteLength;
+      if (size > maxBytes) throw new Error("body oversized");
+      chunks.push(c.value);
+    }
+  } catch (e) { await reader.cancel().catch(() => {}); throw e; }
+  const out = new Uint8Array(size); let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.byteLength; }
+  return out;
+}
+// The largest feed is the GIBS capabilities XML: 6.5 MB on 2026-12-09 and
+// growing as layers are added. 16 MB leaves about 2.5x headroom; reading,
+// joining and decoding at the cap stays well inside the isolate's memory.
+const PROVIDER_MAX_BYTES = 16_000_000;
 async function fetchEnvironmentProvider(url: string, format: "json" | "text", ttl: number, timeoutMs?: number): Promise<{ body: any; fetchedAt: string } | null> {
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(url);
+  // A cache read or write failure only costs a refetch, so it stays silent.
   try { const hit = await cache.match(key); if (hit) return await hit.json(); } catch {}
 
   // Single-flight: only one fetch runs per URL at a time. Concurrent
@@ -438,12 +465,23 @@ async function fetchEnvironmentProvider(url: string, format: "json" | "text", tt
   return globalSingleFlight.cached(url, async () => {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs ?? (format === "text" ? 30000 : 20000)) });
-      if (!response.ok) return null;
-      const data = { body: format === "json" ? await response.json() : await response.text(), fetchedAt: new Date().toISOString() };
+      if (!response.ok) { console.warn("provider refused", new URL(url).host, response.status); return null; }
+      const text = new TextDecoder().decode(await boundedBytes(response, PROVIDER_MAX_BYTES));
+      const data = { body: format === "json" ? JSON.parse(text) : text, fetchedAt: new Date().toISOString() };
       try { await cache.put(key, Response.json(data, { headers: { "cache-control": `public, max-age=${ttl}` } })); } catch {}
       return data;
-    } catch { return null; }
+    } catch (error) {
+      // Timeout, network or parse failure: the caller shows "unavailable"; the log says which.
+      console.warn("provider failed", new URL(url).host, error instanceof Error ? error.name : String(error));
+      return null;
+    }
   });
+}
+// The oldest moment a provider was actually asked, among the feeds used. A
+// cached copy keeps the time it was fetched; stamping now would make it look fresh.
+function providerCheckedAt(...feeds: Array<{ fetchedAt: string } | null>): string {
+  const stamps = feeds.map(f => Date.parse(f?.fetchedAt ?? "")).filter(Number.isFinite);
+  return new Date(stamps.length ? Math.min(...stamps) : Date.now()).toISOString();
 }
 function normalizedUtc(time: unknown): string | null {
   if (typeof time !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z?$/.test(time)) return null;
@@ -792,7 +830,9 @@ function aqiCategory(aqi: number): string {
 async function handleAirQuality(): Promise<Response> {
   const { points } = await loadAirPoints();
   const rows = points.filter(p => p.aqi != null).map(p => ({ ...p, category: aqiCategory(p.aqi) }));
-  if (!rows.length) return jsonResponse({ error: "air_quality_unavailable" }, { status: 503 });
+  if (!rows.length) return jsonResponse({ error: "air_quality_unavailable", source: "CAMS / Open-Meteo", tier: "model-estimate", checkedAt: new Date().toISOString() }, { status: 503 });
+  // A bare array on success: every row already carries its own provenance and
+  // observedAt, and two screens read this shape.
   return jsonResponse(rows, { headers: { "cache-control": "public, max-age=300" } });
 }
 
@@ -814,10 +854,11 @@ async function handleAirTimeline(): Promise<Response> {
   windUrl.searchParams.set("wind_speed_unit", "ms");
   windUrl.searchParams.set("forecast_days", "2");
   windUrl.searchParams.set("timezone", "UTC");
-  const [airRow, windRow] = await Promise.all([
-    fetchEnvironmentProvider(airUrl.toString(), "json", 600).then(d => d?.body ?? null).catch(() => null),
-    fetchEnvironmentProvider(windUrl.toString(), "json", 600).then(d => d?.body ?? null).catch(() => null),
+  const [airFeed, windFeed] = await Promise.all([
+    fetchEnvironmentProvider(airUrl.toString(), "json", 600),
+    fetchEnvironmentProvider(windUrl.toString(), "json", 600),
   ]);
+  const airRow = airFeed?.body ?? null, windRow = windFeed?.body ?? null;
   const airOk = airRow?.utc_offset_seconds === 0 && Number.isFinite(airRow?.latitude) && Number.isFinite(airRow?.longitude)
     && distanceKm(point.lat, point.lng, airRow.latitude, airRow.longitude) <= 35
     && airRow?.hourly_units?.pm2_5 === "μg/m³" && airRow?.hourly_units?.pm10 === "μg/m³"
@@ -860,7 +901,8 @@ async function handleAirTimeline(): Promise<Response> {
   return jsonResponse({
     available: true, airAvailable: true, windAvailable: windJoined,
     windNote: windJoined ? "Wind joined by exact model hour." : "Wind unavailable or failed validation; air values retained. No calm or transport is assumed.",
-    checkedAt: new Date().toISOString(),
+    // When the model was actually asked, not when this cached copy was served.
+    checkedAt: providerCheckedAt(airFeed, windJoined ? windFeed : null),
     sample: { lat: point.lat, lng: point.lng, name: point.name, name_id: point.name_id },
     grid: { air: { lat: airRow.latitude, lng: airRow.longitude }, wind: windJoined ? { lat: windRow.latitude, lng: windRow.longitude } : null },
     resolution: "CAMS global 0.4° (~45 km); hourly API output interpolated from the native three-hourly model",
@@ -881,7 +923,8 @@ async function handleWindField(): Promise<Response> {
   url.searchParams.set("wind_speed_unit", "ms");
   url.searchParams.set("forecast_days", "2");
   url.searchParams.set("timezone", "UTC");
-  const payload = await fetchEnvironmentProvider(url.toString(), "json", 600).then((d) => d?.body ?? null).catch(() => null);
+  const feed = await fetchEnvironmentProvider(url.toString(), "json", 600);
+  const payload = feed?.body ?? null;
   const rows = Array.isArray(payload) ? payload : payload ? [payload] : [];
   const cells: any[] = [];
   const seen = new Set<string>();
@@ -920,7 +963,7 @@ async function handleWindField(): Promise<Response> {
   }
   const allTimes = Array.from(new Set(cells.flatMap((c: any) => c.hours.map((h: any) => h.validAt)))).sort();
   return jsonResponse({
-    available: true, contract: "wind-field-v1", checkedAt: new Date().toISOString(),
+    available: true, contract: "wind-field-v1", checkedAt: providerCheckedAt(feed),
     requestedPoints: WIND_SAMPLE_POINTS.length,
     cellCount: cells.length,
     // Open-Meteo snapped the requests onto fewer model cells than were asked
@@ -972,7 +1015,8 @@ async function handleSynoptic(): Promise<Response> {
   // 20 s JSON budget with margin for a cold edge. This call gets its own
   // timeout; it is still bounded, so a hung provider returns an explicit
   // outage rather than holding the request open.
-  const payload = await fetchEnvironmentProvider(url.toString(), "json", 600, 45000).then((d) => d?.body ?? null).catch(() => null);
+  const feed = await fetchEnvironmentProvider(url.toString(), "json", 600, 45000);
+  const payload = feed?.body ?? null;
   const rows: any[] = Array.isArray(payload) ? payload : payload ? [payload] : [];
   const cells: any[] = [];
   const seen = new Set<string>();
@@ -1024,7 +1068,7 @@ async function handleSynoptic(): Promise<Response> {
   }
   const hours = Array.from(new Set(cells.flatMap((c: any) => c.hours.map((h: any) => h.validAt)))).sort();
   return jsonResponse({
-    available: true, contract: "synoptic-v1", checkedAt: new Date().toISOString(),
+    available: true, contract: "synoptic-v1", checkedAt: providerCheckedAt(feed),
     requestedPoints: SYNOPTIC_POINTS.length,
     cellCount: cells.length,
     spacingKm: gridStepKm(cells),
@@ -1093,6 +1137,9 @@ const ELEVATION_TILE = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/
 const ELEVATION_TTL_SECONDS = 604800; // 7 days
 const ELEVATION_MAX_RETRIES = 1;
 const ELEVATION_TIMEOUT_MS = 8000;
+// A Terrarium tile is a 256px PNG of a few hundred KB; anything larger is not one.
+const ELEVATION_MAX_BYTES = 2_000_000;
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 async function handleGroundElevation(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -1128,6 +1175,7 @@ async function handleGroundElevation(request: Request): Promise<Response> {
   // Fetch with retry, timeout, and explicit error handling
   let upstream: Response | null = null;
   let lastError: Error | null = null;
+  let bytes: Uint8Array | null = null;
 
   for (let attempt = 0; attempt <= ELEVATION_MAX_RETRIES; attempt++) {
     const controller = new AbortController();
@@ -1139,9 +1187,9 @@ async function handleGroundElevation(request: Request): Promise<Response> {
         headers: { accept: "image/png" },
         signal: controller.signal,
       });
+      // The timer stays armed through the body: a stalled body is a timeout too.
+      if (upstream.ok) { bytes = await boundedBytes(upstream, ELEVATION_MAX_BYTES); clearTimeout(timeoutId); break; }
       clearTimeout(timeoutId);
-
-      if (upstream.ok) break;
 
       // Retry on 5xx; fail fast on 4xx
       if (upstream.status >= 500 && attempt < ELEVATION_MAX_RETRIES) {
@@ -1159,8 +1207,13 @@ async function handleGroundElevation(request: Request): Promise<Response> {
     }
   }
 
-  if (!upstream || !upstream.ok) {
-    const status = upstream?.status ?? 502;
+  // Only a bounded, real PNG is relabelled image/png and cached for a year.
+  // An oversized body never gets here: boundedBytes stops reading and the attempt fails.
+  if (upstream?.ok && bytes && !PNG_SIGNATURE.every((b, i) => bytes![i] === b)) {
+    return jsonResponse({ error: "elevation tile unavailable", detail: "upstream body is not a bounded PNG" }, { status: 502, headers: { "retry-after": "60" } });
+  }
+  if (!upstream || !upstream.ok || !bytes) {
+    const status = upstream?.ok ? 502 : upstream?.status ?? 502;
     const retryAfter = status >= 500 ? 60 : undefined;
     return jsonResponse(
       { error: "elevation tile unavailable", detail: lastError?.message ?? `upstream ${status}` },
@@ -1170,7 +1223,7 @@ async function handleGroundElevation(request: Request): Promise<Response> {
 
   // Build immutable response with strong cache headers
   const etag = upstream.headers.get("etag") ?? `W/"${z}-${x}-${y}"`;
-  const tile = new Response(upstream.body, {
+  const tile = new Response(bytes as unknown as BodyInit, {
     status: 200,
     headers: {
       "content-type": "image/png",
@@ -1215,6 +1268,8 @@ export default {
     if (response.status >= 500) headers.set("cache-control", "no-store");
     headers.set("x-content-type-options", "nosniff");
     headers.set("referrer-policy", "strict-origin-when-cross-origin");
+    // No includeSubDomains or preload: other hosts share the zone.
+    headers.set("strict-transport-security", "max-age=31536000");
     headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
     headers.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://services.arcgisonline.com https://tile.openstreetmap.org https://demotiles.maplibre.org https://gibs.earthdata.nasa.gov https://tilecache.rainviewer.com https://air-quality-api.open-meteo.com; img-src 'self' data: blob: https://gibs.earthdata.nasa.gov; frame-src 'self' https://datastudio.google.com https://lookerstudio.google.com https://www.youtube-nocookie.com https://cctv.balitower.co.id; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'");
     return new Response(request.method === "HEAD" ? null : response.body, { status: response.status, statusText: response.statusText, headers });
