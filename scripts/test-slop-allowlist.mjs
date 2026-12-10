@@ -109,26 +109,29 @@ assert.equal(suppress([voidFinding], '/research', []).kept.length, 1,
 // The dashboard's map is 58% at 1440 and 90% at 390. Only the first is a
 // decision, so the row carries a viewport — and a row that ignored it would
 // swallow a phone regression along with the laptop composition.
-const mapRow = allowlist.entries.find((e) => e.pattern === 'MP-01');
-assert.ok(mapRow, 'the dashboard map-share row exists');
+// The 58% exception was withdrawn (the map is the hero). The narrowing rules
+// are still proven, on a fixture row, and no real MP-01 row may come back.
+assert.equal(allowlist.entries.filter((e) => e.pattern === 'MP-01').length, 0,
+  'no allowance may shrink the hero map below its floor');
+const mapRow = { pattern: 'MP-01', route: '/', viewport: 1440, evidenceMin: { visibleSharePct: 58 }, expires: '2999-01-01' };
 const mapFinding = {
   pattern: 'MP-01', severity: 'S1', selector: '#city-map #atlas-map',
   evidence: { visibleSharePct: 58, frameSharePct: 62 },
 };
-assert.equal(suppress([mapFinding], '/', allowlist.entries, 1440).kept.length, 0,
+assert.equal(suppress([mapFinding], '/', [mapRow], 1440).kept.length, 0,
   'the 1440 map share is suppressed');
-assert.equal(suppress([mapFinding], '/', allowlist.entries, 390).kept.length, 1,
+assert.equal(suppress([mapFinding], '/', [mapRow], 390).kept.length, 1,
   'the same finding at 390 must still report');
-assert.equal(suppress([mapFinding], '/', allowlist.entries, 1024).kept.length, 1,
+assert.equal(suppress([mapFinding], '/', [mapRow], 1024).kept.length, 1,
   'the same finding at 1024 must still report');
-assert.equal(suppress([mapFinding], '/atlas', allowlist.entries, 1440).kept.length, 1,
+assert.equal(suppress([mapFinding], '/atlas', [mapRow], 1440).kept.length, 1,
   'the row is scoped to the dashboard, not to every route');
 // …and by value: the owner accepted 58%, not whatever 1440 happens to measure.
-assert.equal(suppress([{ ...mapFinding, evidence: { visibleSharePct: 30, frameSharePct: 34 } }], '/', allowlist.entries, 1440).kept.length, 1,
+assert.equal(suppress([{ ...mapFinding, evidence: { visibleSharePct: 30, frameSharePct: 34 } }], '/', [mapRow], 1440).kept.length, 1,
   'a map that shrinks below the accepted 58% at 1440 must still report');
-assert.equal(suppress([{ ...mapFinding, evidence: {} }], '/', allowlist.entries, 1440).kept.length, 1,
+assert.equal(suppress([{ ...mapFinding, evidence: {} }], '/', [mapRow], 1440).kept.length, 1,
   'a finding with no measured share cannot be excused by a floor');
-assert.equal(suppress([{ ...mapFinding, evidence: { visibleSharePct: '58' } }], '/', allowlist.entries, 1440).kept.length, 1,
+assert.equal(suppress([{ ...mapFinding, evidence: { visibleSharePct: '58' } }], '/', [mapRow], 1440).kept.length, 1,
   'a text value is not a measured map share');
 
 console.log(`PASS slop allowlist: ${allowlist.entries.length} suppressions and ${allowlist.notSuppressible.length} preservation constraints still match STYLE.md and the tree, none expired; S0 is never suppressed, a suppression is listed, and route/viewport/evidence/floor narrowing all bite`);

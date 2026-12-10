@@ -235,8 +235,8 @@ console.log('PASS anti-slop contracts, preserved visuals, independent loading, t
   assert.ok(!link.closest, 'the link is built directly, not inherited from a collapsed control');
   const drawer = tools.children.find((n) => n.tagName === 'DETAILS');
   assert.ok(drawer, 'the existing evidence drawer still ships beside it');
-  assert.equal(link.textContent, 'Research & method', 'the research page has exactly one name');
-  assert.match(read('public/translations.js'), /"Research & method": "Riset & metode"/, 'the research link is translated');
+  assert.equal(link.textContent, 'Research', 'the research page has exactly one name');
+  assert.match(read('public/translations.js'), /"Research": "Riset"/, 'the research link is translated');
   console.log('PASS the atlas mounts a research door beside the evidence drawer, in both languages');
 }
 

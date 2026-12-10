@@ -1,5 +1,7 @@
 # Jakarta city dashboard
 
+A gift to our friends in Jakarta from depa Thailand, through the Smart City Thailand Office in the ASEAN Smart Cities Network.
+
 Dedicated to **Kiki Yunita** of the Jakarta Investment Agency.
 
 Live: **https://jakarta.nonarkara.org** · complete atlas: **https://jakarta.nonarkara.org/atlas**

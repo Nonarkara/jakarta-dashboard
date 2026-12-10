@@ -54,7 +54,7 @@ assert.equal(native.text('Development Area: 4,590 ha Total Pipe Length: 686.71 k
 assert.equal(native.kind('Hutan Kota','en'),'Urban forest');assert.equal(native.kind('Hutan Kota','id'),'Hutan Kota');assert.equal(native.kind('Unknown source code','en'),'Unknown source code');
 assert.equal(native.admin('Kota Adm. Jakarta Selatan','en'),'South Jakarta');assert.equal(native.alert('Observed','id'),'Teramati');
 assert.equal(native.status('Monas · titik referensi','en'),'Monas · reference point');assert.equal(native.status('Monas · reference point','id'),'Monas · titik referensi');
-const dashboardHtml=fs.readFileSync(new URL('../public/dashboard.html',import.meta.url),'utf8');assert.match(dashboardHtml,/id="language-toggle"/);assert.match(dashboardHtml,/data-en="Research">Riset/);assert.match(dashboardHtml,/data-en-placeholder="Gambir · hospital"/);
+const dashboardHtml=fs.readFileSync(new URL('../public/dashboard.html',import.meta.url),'utf8');assert.match(dashboardHtml,/id="language-toggle"/);assert.match(dashboardHtml,/data-en="Method">Metode/);assert.match(dashboardHtml,/data-en-placeholder="Gambir · hospital"/);
 const dashboardSource=fs.readFileSync(new URL('../public/dashboard.js',import.meta.url),'utf8');assert.match(dashboardSource,/d\.language!==lang/,'Map acknowledgement must not create a language loop');assert.match(dashboardSource,/data-en-.*attribute/,'Accessible attributes switch with visible labels');
 assert.match(fs.readFileSync(new URL('../public/official-data.js',import.meta.url),'utf8'),/expanded\.has\(p\.id\)/,'Expanded research rows survive a language change');
 console.log('PASS native research: bilingual costs/documents/status/types, unchanged unknown values, visible switch, accessible attributes and state preservation');
