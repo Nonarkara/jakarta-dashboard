@@ -43,6 +43,17 @@ assert.equal(context.sourceRow('BMKG', '  '), '', 'an empty field renders no row
 assert.equal(context.sourceRow('BMKG', undefined), '', 'a missing field renders no row');
 assert.match(context.sourceRow('BMKG', '71 km TimurLaut MALUKUBRTDAYA'), /BMKG: 71 km TimurLaut MALUKUBRTDAYA/, 'the source string is kept verbatim');
 console.log('PASS earthquake rows: verbatim under a label, no row for "-" or empty');
+// An outage names its feed (and since when, once a failure was recorded); a
+// note that says only "data unavailable" leaves "Data 4/5" untraceable.
+{
+  const note = vm.runInContext("unavailable('/api/jakarta/alerts?lang=id')", context);
+  assert.match(note, /BMKG peringatan: tidak tersedia\./, 'the outage names the feed: ' + note);
+  vm.runInContext("failedSince.set('/api/jakarta/alerts', Date.parse('2026-12-09T07:05:00Z'))", context);
+  const since = vm.runInContext("unavailable('/api/jakarta/alerts?lang=id')", context);
+  assert.match(since, /BMKG peringatan: tidak tersedia sejak 14[.:]05 WIB\./, 'and since when, in WIB: ' + since);
+  assert.match(vm.runInContext("unavailable()", context), /Data tidak tersedia/, 'a block with no feed keeps the generic note');
+  console.log('PASS outage notes name the feed and the time it went down');
+}
 
 
 // The controller also needs real nodes: permissive browser stand-ins cannot

@@ -17,9 +17,9 @@ body{background:var(--bg);color:var(--ink);font:var(--body)/1.6 var(--sans);-web
 a{color:var(--accent);text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .wrap{width:min(var(--w),calc(100% - 32px));margin:0 auto}
-.bar{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.bar{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:var(--z-research-bar)}
 .bar .wrap{display:flex;align-items:center;gap:8px;min-height:36px}
-.bar .brand{height:auto;gap:4px;color:var(--ink);text-decoration:none;margin-right:auto}.bar .brand .city-brand-icon{width:16px;height:20px;background-size:auto 24px}.bar .brand .city-brand-wordmark{font-size:18px;line-height:1}
+.bar .brand{height:auto;gap:4px;color:var(--ink);text-decoration:none;margin-right:auto}.bar .brand .city-brand-icon{width:16px;height:20px;background-size:auto 24px}.bar .brand .city-brand-wordmark{font-size:var(--type-lead);line-height:1}
 .bar a,.bar button{display:inline-flex;align-items:center;min-height:30px;padding:3px 8px;font:600 var(--micro)/1.4 var(--sans);text-decoration:none}
 button{background:transparent;border:1px solid var(--line);color:var(--ink);cursor:pointer;font:inherit;padding:4px 8px}
 button:active{transform:scale(.97)}
@@ -49,7 +49,7 @@ section{padding:32px 0;border-bottom:2px solid var(--line)}
    frame waiting for its field is a reserved place; a line of text floating in
    the middle of it would be a thing in a frame, and the empty half above it
    would be a hole nobody asked for. */
-.stage-note{position:absolute;left:0;right:0;bottom:0;margin:0;padding:13px 24px;font-size:12px;line-height:1.5;color:var(--dim);text-align:center;background:var(--bg-raised)}
+.stage-note{position:absolute;left:0;right:0;bottom:0;margin:0;padding:13px 24px;font-size:var(--type-small);line-height:1.5;color:var(--dim);text-align:center;background:var(--bg-raised)}
 .stage[hidden]{display:none}
 .field-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:var(--micro)}
 .caption{font:var(--micro)/1.6 var(--sans);color:var(--dim);margin-top:8px;max-width:65ch}
