@@ -4,7 +4,7 @@
   "reviewer": "Codex walkthrough reviewer",
   "builder": "Codex Sol",
   "verdict": "PASS",
-  "scope": "Atlas City watch, map evidence, lens keyboard navigation, Research language handoff, and atlas heading type scale. Third review pass including cafd77b, a81a5d6, and 5dbceb7.",
+  "scope": "Atlas City watch, map evidence, lens keyboard navigation, Research language handoff, and atlas heading type scale. Third review pass including cafd77b, a81a5d6, and 5dbceb7. Responsive focus migration retest on c38a2fa.",
   "url": "http://127.0.0.1:8794/atlas",
   "widths": [
     320,
@@ -42,6 +42,11 @@
       "status": "verified",
       "id": "neighboring-heading-sizes",
       "note": "The regional haze total and rain, water and atmosphere heading both compute to 14 px. The drawer heading fits and the document has no horizontal overflow at the tested widths."
+    },
+    {
+      "status": "closed",
+      "id": "observation-focus-across-widths",
+      "note": "Chromium can blur the phone summary before the responsive event. The fixed candidate recovered focused Observation across a 390→1024→390 resize in five fresh browser runs. It focused the visible source link on wide screens and restored the collapsed phone summary on return. Reopen and Escape still worked."
     }
   ],
   "verified": [
