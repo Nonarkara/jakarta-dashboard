@@ -1397,7 +1397,7 @@ function renderObservationHud(product) {
   hud.innerHTML = product ? '<details class="atlas-hud-details"><summary>Observation</summary><div><strong>' + escapeHtml(names[product.id] || product.layer || product.id) + '</strong><span>' + escapeHtml(product.source + ' · ' + product.tier) + '</span><span>' + escapeHtml((product.date || 'unknown') + ' UTC') + '</span><span>Missing pixels are not an all-clear.</span><a href="#atlas-environment">Data &amp; sources</a></div></details>' : '';
   const disclosure = hud.querySelector?.('details');
   if (disclosure) {
-    disclosure.open = sameProduct && previous ? wasOpen : !window.matchMedia('(max-width: 700px)').matches;
+    disclosure.open = !window.matchMedia('(max-width: 700px)').matches || (sameProduct && wasOpen);
     const control = focusedControl === 'SUMMARY' ? 'summary' : focusedControl === 'A' ? 'a' : '';
     if (control) disclosure.querySelector(control)?.focus({ preventScroll: true });
   }
@@ -1720,6 +1720,13 @@ function setupResponsiveControls() {
   }
   const shell = document.getElementById('atlas-watch-shell');
   if (shell) shell.open = false;
+  window.matchMedia('(max-width: 700px)').addEventListener('change', ({ matches }) => {
+    const observation = document.querySelector('.atlas-hud-details');
+    if (!observation) return;
+    const focused = observation.contains(document.activeElement);
+    observation.open = !matches;
+    if (focused) observation.querySelector(matches ? 'summary' : 'a')?.focus({ preventScroll: true });
+  });
   // HUD readings open only on demand at every width; resizing never expands them.
   document.getElementById('atlas-menu')?.addEventListener('click', event => {
     const link=event.target.closest('a');

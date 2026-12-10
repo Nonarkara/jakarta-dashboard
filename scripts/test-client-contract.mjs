@@ -48,7 +48,7 @@ async function scenario(mode) {
   const toggles = ['jkt-buildings', 'rail-stations', 'jkt-landmarks-3d', 'aqi-points'].map(id => { const el = element(); el.dataset.layerToggle = id; return el; });
   const parent = { postMessage: payload => messages.push(payload) };
   const window = { location: { origin: 'https://atlas.test', href: 'https://atlas.test', search: '' }, parent,
-    matchMedia: () => ({ matches: true }), addEventListener: (event, cb) => { listeners[event] = cb; } };
+    matchMedia: () => ({ matches: true, addEventListener() {} }), addEventListener: (event, cb) => { listeners[event] = cb; } };
   if (mode !== 'missing-libraries') {
     const maps = {
       'webgl-failure': class { constructor() { throw new Error('No WebGL'); } },
