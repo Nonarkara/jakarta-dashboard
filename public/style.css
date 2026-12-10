@@ -604,7 +604,7 @@ button:active { transform: scale(0.97); }
    lands on the cliff. An anonymous query is a cliff the gate can only note. */
 .atlas-environment { position: relative; padding: 10px 24px; container-type: inline-size; container-name: atlas-environment; }
 .atlas-environment-topline { display: flex; align-items: baseline; gap: 16px; padding-right: 240px; }
-.atlas-environment-topline h2 { flex-shrink: 0; font-size: var(--type-reading); margin: 0; }
+.atlas-environment-topline h2 { flex-shrink: 0; font-size: var(--type-ui); margin: 0; }
 .atlas-environment-topline p { margin: 0; font-size: var(--type-small); color: var(--dim); }
 .atlas-environment-controls { margin: 6px 0 0; gap: 8px 16px; align-items: center; }
 .atlas-environment-controls label { flex-direction: row; align-items: center; gap: 8px; font-size: var(--type-small); }
