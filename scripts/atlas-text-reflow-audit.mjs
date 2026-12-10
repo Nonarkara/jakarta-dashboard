@@ -26,7 +26,11 @@ function measure(selectors) {
     .some(button => intersects(dock, button.getBoundingClientRect()));
   return {
     width, scrollWidth: document.documentElement.scrollWidth, clipped,
-    overlap: intersects(bounds.layers, bounds.watch), navigationOverlap,
+    // At 430px and below the city watch sits in the closed Controls menu, where
+    // it still reports a rectangle. Hidden anywhere else is a lost action.
+    overlap: document.querySelector(selectors.watch).checkVisibility({ visibilityProperty: true })
+      ? intersects(bounds.layers, bounds.watch)
+      : !document.querySelector(selectors.watch).closest('#atlas-menu'), navigationOverlap,
   };
 }
 
@@ -79,6 +83,8 @@ export async function auditAtlasTextReflow(browser, base) {
     assert.deepEqual(reflow, { width: phone.width, scrollWidth: phone.width, clipped: [], overlap: false, navigationOverlap: false }, 'enlarged atlas retains every edge action');
     for (const selector of Object.values(controls)) {
       const summary = page.locator(selector).first();
+      const inMenu = selector === controls.watch && !(await summary.isVisible());
+      if (inMenu) await page.locator(controls.header).tap({ timeout: 10000 });
       await summary.tap({ timeout: 20000 });
       assert.ok(await summary.evaluate(el => el.parentElement.open), `${selector} opens at 200% text`);
       if (selector === controls.evidence) {
@@ -105,9 +111,17 @@ export async function auditAtlasTextReflow(browser, base) {
         assert.ok(wide && widePanel && intersects(widePanel, wide),
           'the falsifier must reproduce the original card/panel overlap');
         await uncapped.evaluate(style => style.remove());
+        // The header is one row now, so grow it here: the condition the live
+        // positioning exists for is a taller header pushing the strip down.
+        const grown = await page.addStyleTag({ content: 'body.atlas-workbench .atlas-header { min-height:120px !important; }' });
+        await page.waitForFunction(([t, panelSelector]) => document.querySelector(panelSelector).getBoundingClientRect().y
+          >= document.querySelector(t).getBoundingClientRect().bottom, [controls.evidence, '.atlas-lens-popup'], { timeout: 5000 })
+          .catch(() => assert.fail('the evidence panel must follow a trigger pushed down by a taller header'));
+        const movedTrigger = await summary.boundingBox();
         const oldOffset = await page.addStyleTag({ content: 'body.atlas-workbench .atlas-lens-popup { top:calc(var(--atlas-header-row) + var(--atlas-lenses-row) + 56px) !important; }' });
         const covered = await page.locator('.atlas-lens-popup').boundingBox();
-        assert.ok(covered && covered.y < trigger.y + trigger.height, 'the original offset must overlap the enlarged trigger');
+        assert.ok(covered && covered.y < movedTrigger.y + movedTrigger.height, 'the original offset must overlap a trigger pushed down by a taller header');
+        await grown.evaluate(style => style.remove());
         await oldOffset.evaluate(style => style.remove());
       }
       if (selector === controls.header) {
@@ -123,20 +137,29 @@ export async function auditAtlasTextReflow(browser, base) {
       }
       await summary.tap({ timeout: 10000 });
       assert.equal(await summary.evaluate(el => el.parentElement.open), false, `${selector} closes at 200% text`);
+      if (inMenu) await page.locator(controls.header).tap({ timeout: 10000 });
     }
 
-    // Restore the original intrinsic grid and single-line header in this
-    // private browser context. The same geometry check must see the failure.
+    // At 390px the city watch is inside the closed menu, so the Layers overlap
+    // can only be judged where the watch is on the map. Widen and judge it there.
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.waitForFunction(selector => document.querySelector(selector).checkVisibility(), controls.watch, { timeout: 5000 });
+    await page.locator(controls.layers).tap({ timeout: 10000 });
+    assert.equal((await page.evaluate(measure, controls)).overlap, false, 'open Layers leaves the City watch summary clear');
+    const wideLayers = await page.addStyleTag({ content: '.atlas-layers > details[open] { width:580px !important; height:200px !important; } .atlas-layers summary { width:580px !important; height:200px !important; }' });
+    assert.equal((await page.evaluate(measure, controls)).overlap, true, 'the overlap check sees a Layers control over the City watch');
+    await wideLayers.evaluate(style => style.remove());
+    await page.setViewportSize(phone);
+
+    // Instrument check only: the compact header cannot overflow by itself, so
+    // this proves measure() reports a row wider than the phone, nothing more.
     await page.addStyleTag({ content: `
       body.atlas-workbench .atlas-page { grid-template-columns: auto !important; }
-      body.atlas-workbench .atlas-header { flex-wrap: nowrap !important; }
-      body.atlas-workbench .atlas-header-meta { flex-basis: 0% !important; }
-      body.atlas-workbench .atlas-header-nav { max-width: none !important; }
-      body.atlas-workbench .atlas-header-nav > .atlas-theme-control { min-width: auto !important; }
+      body.atlas-workbench .atlas-header-nav { max-width: none !important; min-width: 600px !important; }
     ` });
     const broken = await page.evaluate(measure, controls);
-    assert.ok(broken.scrollWidth > phone.width || broken.clipped.length || broken.overlap,
-      `the original atlas phone overflow must be detected: ${JSON.stringify(broken)}`);
+    assert.ok(broken.scrollWidth > phone.width || broken.clipped.length,
+      `an over-wide header row must be detected: ${JSON.stringify(broken)}`);
   } finally {
     await context.close();
   }
