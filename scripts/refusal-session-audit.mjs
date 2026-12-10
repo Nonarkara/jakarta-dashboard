@@ -75,6 +75,7 @@ await page.locator('#atlas-watch-shell > summary').press('Enter');
 await page.locator('#atlas-watch-flood').press('Enter');
 assert.equal(await menu.evaluate(el=>el.open),false,'watch activation returns the map to the reader');
 assert.equal(await page.locator('.atlas-lenses button[aria-pressed=true]').getAttribute('data-lens'),'water');
+assert.equal(await page.locator('body').getAttribute('aria-pressed'),null,'only lens buttons expose their pressed state');
 const observation=page.locator('#atlas-observation-hud summary');
 assert.equal(await observation.evaluate(el=>el===document.activeElement),true,'the keyboard reaches the selected observation');
 await page.keyboard.press('Enter');

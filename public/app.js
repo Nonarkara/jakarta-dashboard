@@ -2504,7 +2504,7 @@ async function selectCityLens(lens, { moveCamera = true } = {}) {
   activeLens = lens; const request = ++lensRequest;
   const shareUrl = new URL(window.location.href); shareUrl.searchParams.set('lens', lens);
   history.replaceState(null, '', shareUrl.toString());
-  document.querySelectorAll('[data-lens]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lens === lens)));
+  document.querySelectorAll('.atlas-lenses button[data-lens]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lens === lens)));
   const selector = document.getElementById('atlas-environment-layer');
   // Rain is rain radar first: it is the only product here measured by an
   // instrument that sees precipitation directly. Himawari infrared and IMERG
@@ -2629,7 +2629,7 @@ async function selectCityLens(lens, { moveCamera = true } = {}) {
   } else flyToArea('sudirman-thamrin', {updateHash:false});
   renderLensEvidence();
 }
-document.querySelectorAll('[data-lens]').forEach(button => button.addEventListener('click', () => selectCityLens(button.dataset.lens)));
+document.querySelectorAll('.atlas-lenses button[data-lens]').forEach(button => button.addEventListener('click', () => selectCityLens(button.dataset.lens)));
 window.addEventListener('atlas:language', () => {renderLensEvidence(); if(['waterways','traffic'].includes(activeLens))observationController?.rerender(document.getElementById('atlas-lens-body')); if(activeLens==='air')airTimelineController?.render(document.getElementById('atlas-lens-body'));});
 window.addEventListener('atlas:theme', () => { if (activeLens === 'coverage') renderLensEvidence(); });
 // The confidence lens reports what is on screen, so the count follows the camera.
