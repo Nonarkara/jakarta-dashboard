@@ -587,7 +587,7 @@ body.atlas-workbench .atlas-watch-notice-body { position:static; }
 body.atlas-workbench .atlas-watch-content > :last-child,
 body.atlas-workbench .atlas-watch-notice-body > :last-child,
 body.atlas-workbench .atlas-watch-action > :last-child { margin-bottom:0; }
-body.atlas-workbench .atlas-menu-body .atlas-watch, body.atlas-workbench .atlas-embedded-evidence .atlas-watch { position:static; width:100%; }
+body.atlas-workbench .atlas-menu-body .atlas-watch, body.atlas-workbench .atlas-embedded-evidence .atlas-watch { position:static; width:100%; grid-column:1/-1; }
 body.atlas-workbench .atlas-menu-body .atlas-watch-content, body.atlas-workbench .atlas-embedded-evidence .atlas-watch-content { position:static; width:auto; }
 body.atlas-workbench .atlas-layers { top:8px; width:auto; padding:0 8px; font-family:var(--font-sans); }
 body.atlas-workbench .atlas-layers:has(details[open]) { width:min(250px,calc(100vw - 72px)); max-height:60svh; overflow:auto; }

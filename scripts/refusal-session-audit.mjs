@@ -41,7 +41,10 @@ console.log('PASS Haze: auxiliary receptor429 preserves wind paths and valid fir
 await page.evaluate(()=>window.independentHaze.clear());
 mode='all429';await page.goto(base+'/atlas?lang=en&lens=city',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>document.getElementById('atlas-watch-request-status')?.textContent.includes('rate limited'));
+// At 430px and below the city watch lives at the top of the Controls menu.
+await page.locator('#atlas-menu > summary').click();
 await page.locator('#atlas-watch-shell > summary').click();
+assert.ok(await page.evaluate(()=>{const w=document.querySelector('#atlas-menu .atlas-watch'),m=w.parentElement;return w.getBoundingClientRect().width>=m.clientWidth*0.9;}),'city watch uses the width of the menu');
 assert.equal(await page.locator('#atlas-watch-request-status').isVisible(),true,'shared reason is visible beside readings');
 const watch=await page.evaluate(()=>({status:document.getElementById('atlas-watch-request-status').textContent,values:[...document.querySelectorAll('.atlas-watch-grid strong')].map(n=>n.textContent)}));
 assert.match(watch.status,/47/);assert.deepEqual(watch.values,Array(4).fill('Not retrieved'),'one shared failure reason, four compact values');
