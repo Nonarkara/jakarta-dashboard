@@ -1727,7 +1727,7 @@ function setupResponsiveControls() {
     observation.open = !matches;
     if (focused) observation.querySelector(matches ? 'summary' : 'a')?.focus({ preventScroll: true });
   });
-  // HUD readings open only on demand at every width; resizing never expands them.
+  // City watch opens on demand at every width.
   document.getElementById('atlas-menu')?.addEventListener('click', event => {
     const link=event.target.closest('a');
     if(link){
