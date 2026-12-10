@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cara dibuat · JKTx</title>
+<title>Riset &amp; metode · JKTx</title>
 <meta name="description" content="How the Jakarta atlas is built from open public data, satellites and arithmetic. Every figure is read from the files the site ships.">
 <link rel="icon" type="image/png" sizes="64x64" href="/brand/jktx-favicon.png">
 <link rel="stylesheet" href="/jakarta-design.css?v=jakarta-atlas-20261209-1796817145-d4076ba">
@@ -19,7 +19,7 @@ a{color:var(--accent);text-underline-offset:3px}
 .wrap{width:min(var(--w),calc(100% - 32px));margin:0 auto}
 .bar{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
 .bar .wrap{display:flex;align-items:center;gap:8px;min-height:36px}
-.bar .brand{font:var(--body) var(--font-display);color:var(--ink);text-decoration:none;margin-right:auto}
+.bar .brand{height:auto;gap:4px;color:var(--ink);text-decoration:none;margin-right:auto}.bar .brand .city-brand-icon{width:16px;height:20px;background-size:auto 24px}.bar .brand .city-brand-wordmark{font-size:18px;line-height:1}
 .bar a,.bar button{display:inline-flex;align-items:center;min-height:30px;padding:3px 8px;font:600 var(--micro)/1.4 var(--sans);text-decoration:none}
 button{background:transparent;border:1px solid var(--line);color:var(--ink);cursor:pointer;font:inherit;padding:4px 8px}
 button:active{transform:scale(.97)}
@@ -81,7 +81,8 @@ th{font:600 var(--micro)/1.5 var(--sans);color:var(--dim)}
 .bars .meter{grid-column:2;height:10px;background:var(--bg-raised);position:relative}
 .bars .meter i{position:absolute;inset:0 auto 0 0;display:block}
 .licence-detail{margin-top:8px}
-.licence-detail > summary{font:600 var(--micro)/1.6 var(--sans);color:var(--dim);cursor:pointer}
+.licence-detail > summary{font:600 var(--micro)/1.6 var(--sans);color:var(--dim);cursor:pointer;padding-block:4px}
+.field-tools > a{display:inline-flex;align-items:center;min-height:24px}
 .licence-detail[open] > summary{margin-bottom:6px}
 .legend{list-style:none;display:grid;gap:4px;font:var(--micro)/1.6 var(--sans);color:var(--dim)}
 .legend li{display:flex;gap:8px;align-items:baseline}
@@ -140,7 +141,7 @@ footer{padding:24px 0;color:var(--dim)}
 </head>
 <body data-surface="jakarta-research" data-spatial-primary='.contents a[href^="#"]'>
 <header class="bar"><div class="wrap">
-  <a class="brand" data-city-link href="/">JKTx</a>
+  <a class="brand city-brand" data-city-link href="/" aria-label="JKTx"><span class="city-brand-icon" aria-hidden="true"></span><span class="city-brand-wordmark" aria-hidden="true">JKTx</span></a>
   <a data-city-link href="/"><span lang="id">Dasbor</span><span lang="en">Dashboard</span></a>
   <a data-city-link href="/atlas">Atlas</a>
   <button type="button" id="lang" aria-label="Switch language"><span lang="id">English</span><span lang="en">Bahasa</span></button>
@@ -149,7 +150,7 @@ footer{padding:24px 0;color:var(--dim)}
 <main class="wrap">
   <section class="hero">
     <div>
-      <p class="eyebrow"><span lang="id">Riset · metode</span><span lang="en">Research · method</span></p>
+      <p class="eyebrow"><span lang="id">Riset &amp; metode</span><span lang="en">Research &amp; method</span></p>
       <h1><span lang="id">Cara atlas ini dibuat</span><span lang="en">How this atlas is built</span></h1>
       <p class="lede"><span lang="id">Baca kota melalui buktinya. Jumlah arsip berasal dari berkas yang dikirim situs ini; diagram kerja memakai data model atlas. Ikuti setiap perhitungan, sumber dan batasannya.</span><span lang="en">Read the city through its evidence. Archive counts come from the files this site ships; the working diagram uses the atlas’s model data. Follow each calculation, its source and its limits.</span></p>
     </div>

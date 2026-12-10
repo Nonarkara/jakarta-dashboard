@@ -67,6 +67,21 @@
   researchLink.hidden = embedded;
   tools.append(researchLink, drawer);
   document.querySelector('.atlas-map-wrap').append(tools);
+  // On a phone the standalone atlas had three control clusters over the map on
+  // load. At 430px and below the city watch moves to the top of the Controls
+  // menu, and the floating research door steps aside because that menu already
+  // links the research page. Embedded, the dashboard owns its own menu, so
+  // nothing moves there.
+  const menuBody = document.querySelector('#atlas-menu .atlas-menu-body');
+  if (!embedded && watch && menuBody) {
+    const phone = window.matchMedia('(max-width: 430px)');
+    const place = () => {
+      if (phone.matches) menuBody.prepend(watch); else tools.prepend(watch);
+      researchLink.hidden = phone.matches;
+    };
+    place();
+    phone.addEventListener('change', place);
+  }
   const context = document.createElement('div');
   context.className = 'atlas-lens-context';
   context.append(document.getElementById('atlas-lens-title'), document.getElementById('atlas-lens-description'));

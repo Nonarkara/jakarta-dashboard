@@ -38,8 +38,9 @@
   }
   function apply() {
     document.documentElement.lang = language;
-    const select = document.getElementById('atlas-language');
-    if (select) select.value = language;
+    // The language control names the OTHER language, like the dashboard's: one tap switches.
+    const toggle = document.getElementById('atlas-language');
+    if (toggle) { const other = language === 'id' ? 'en' : 'id'; toggle.textContent = other.toUpperCase(); toggle.lang = other; toggle.setAttribute('aria-label', language === 'id' ? 'Ganti ke bahasa Inggris' : 'Switch to Indonesian'); }
     const dashboardLink=document.getElementById('atlas-dashboard-link');
     if(dashboardLink)dashboardLink.href='/?lang='+language;
     visit(document.body); visit(document.querySelector('title'));
@@ -62,7 +63,7 @@
   window.AtlasLanguage = { translate, apply, set, language: () => language };
   document.addEventListener('DOMContentLoaded', function () {
     apply();
-    document.getElementById('atlas-language')?.addEventListener('change', event => set(event.target.value));
+    document.getElementById('atlas-language')?.addEventListener('click', () => set(language === 'id' ? 'en' : 'id'));
     const observer = new MutationObserver(records => {
       for (const record of records) {
         if (record.type === 'childList') for (const node of record.addedNodes) visit(node);

@@ -47,7 +47,7 @@ const watch=await page.evaluate(()=>({status:document.getElementById('atlas-watc
 assert.match(watch.status,/47/);assert.deepEqual(watch.values,Array(4).fill('Not retrieved'),'one shared failure reason, four compact values');
 const aligned=await page.evaluate(()=>{const p=document.getElementById('atlas-watch-request-status');const label=document.querySelector('.atlas-watch-grid small');return Math.abs(p.getBoundingClientRect().left+parseFloat(getComputedStyle(p).paddingLeft)-label.getBoundingClientRect().left)<=1;});
 assert.equal(aligned,true,'request reason shares the values reading edge');
-await page.locator('#atlas-language').selectOption('id');
+await page.locator('#atlas-language').click(); // the toggle names the other language: EN page -> ID
 await page.waitForFunction(()=>document.getElementById('atlas-watch-request-status')?.textContent.includes('Permintaan dibatasi'));
 assert.deepEqual(await page.locator('.atlas-watch-grid strong').allInnerTexts(),Array(4).fill('Belum diambil'));
 console.log('PASS city watch: one visible aligned request reason, four compact values, bilingual repaint');

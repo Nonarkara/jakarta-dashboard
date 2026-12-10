@@ -33,18 +33,13 @@
     <header class="atlas-header">
       <div class="atlas-header-meta">
 
-        <h1 class="atlas-title">
-          <span class="atlas-title-desk">Jakarta, block by block</span>
-          <span class="atlas-title-phone">Jakarta 3D</span>
-        </h1>
+        <h1 class="atlas-title" aria-label="JKTx · Jakarta, block by block"><span class="city-brand-icon" aria-hidden="true"></span><span class="city-brand-wordmark" aria-hidden="true">JKTx</span></h1>
 
       </div>
       <nav class="atlas-header-nav" aria-label="Atlas navigation">
 
 
-        <label class="atlas-theme-control" for="atlas-language">Language
-          <select id="atlas-language" aria-label="Language"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select>
-        </label>
+        <button type="button" id="atlas-language" class="atlas-language-toggle" data-language-fixed lang="en" aria-label="Switch to English">EN</button>
         <details class="atlas-menu" id="atlas-menu"><summary>Controls</summary><div class="atlas-menu-body">
         <label class="atlas-theme-control">Map view <select id="atlas-view" aria-label="Map view"><option value="2d">2D map</option><option value="3d" selected>3D city</option></select></label>
         <label class="atlas-theme-control">Basemap <select id="atlas-basemap" aria-label="Basemap"><option value="osm">OpenStreetMap streets</option><option value="esri" selected>Esri satellite</option></select></label>
@@ -53,10 +48,8 @@
           Click any building to see its height and where that number came from.
         </p></div></details>
         <a id="atlas-dashboard-link" href="/?lang=id">City dashboard</a>
-        <a href="/research">How it is built</a>
-        <a href="#atlas-areas">Quick jump</a>
+        <a href="/research">Research &amp; method</a>
         <a href="#atlas-environment">Rain &amp; water</a>
-        <a href="#atlas-data">Data &amp; sources</a>
         <a href="https://github.com/Nonarkara/jakarta-dashboard" target="_blank" rel="noopener">Source repository</a>
         <label class="atlas-theme-control" for="atlas-theme">Appearance
           <select id="atlas-theme" aria-label="Appearance">

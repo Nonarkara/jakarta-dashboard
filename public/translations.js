@@ -35,7 +35,7 @@ window.ATLAS_ID = {
   "Himawari clouds": "Awan Himawari",
   "Aerosol": "Aerosol",
   "Explore city conditions": "Jelajahi kondisi kota",
-  "City in 3D": "Kota 3D", "Rain · next 24 h": "Hujan · 24 jam ke depan", "Observed water": "Air teramati", "Recurring water": "Genangan berulang", "Explore evidence": "Lihat bukti", "Scroll lenses left": "Geser lensa ke kiri", "Scroll lenses right": "Geser lensa ke kanan",
+  "City in 3D": "Kota 3D", "Rain · next 24 h": "Hujan · 24 jam ke depan", "Observed water": "Air teramati", "Recurring water": "Genangan berulang", "Explore evidence": "Lihat bukti", "JKTx · Jakarta, block by block": "JKTx · Jakarta, blok demi blok", "Switch to English": "Ganti ke bahasa Inggris", "Scroll lenses left": "Geser lensa ke kiri", "Scroll lenses right": "Geser lensa ke kanan",
   "Read the city, from skyline to street": "Baca kota, dari cakrawala hingga jalan",
   "Choose a map lens. Sources and valid times stay with the evidence.": "Pilih lensa peta. Sumber dan waktu berlaku selalu menyertai data.",
 
