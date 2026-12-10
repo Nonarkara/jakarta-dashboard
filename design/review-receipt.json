@@ -1,47 +1,169 @@
 {
-  "uiFingerprint": "73ccf2aaad677ac41ba9262fe31ce8c9b63e2d006a361da30349c8b8d9495666",
-  "auditor": "claude-sonnet-5.5",
-  "builder": "claude-opus-5.5",
-  "verdict": "PASS",
-  "url": "http://127.0.0.1:64764 (local build, live upstream data)",
-  "build": "jakarta-atlas-20261207-1796646266-e58c2ff",
-  "widths": [320, 390, 768, 1024, 1440],
-  "langs": ["id", "en"],
-  "date": "2026-12-09",
+  "uiFingerprint": "d06cfb3b886ca8173144faa4c4f0face49ebe3fe9e0f71016cb9ce61abdd8f9c",
+  "auditor": "claude-fable-5-2",
+  "reviewer": "claude-fable-5-2",
+  "builder": "claude-opus-5.5 (U5-U11), claude-sonnet-5.5 (delegated decisions)",
+  "verdict": "BLOCK",
+  "url": "http://127.0.0.1:56263 (local build of claude/jakarta-decisions at bdb04e9, live upstream feeds); compared against https://jakarta.nonarkara.org",
+  "widths": [
+    320,
+    390,
+    768,
+    1024,
+    1280,
+    1440,
+    1920
+  ],
+  "extraWidths": [
+    1000,
+    1001,
+    1025,
+    1100,
+    1199,
+    1200,
+    1201,
+    1366,
+    1536,
+    2560
+  ],
+  "langs": [
+    "id",
+    "en"
+  ],
+  "date": "2026-12-10",
   "findings": [
-    {"status": "held for owner", "severity": "S2", "id": "research-three-names", "route": "/ (masthead and phone Menu)", "selector": "button[data-open=official-dialog] 'Research', a[href=/research] 'Research & method ↗', button[data-open=sources-dialog] 'Sources & method'", "note": "three adjacent controls with near-identical names and different targets; the labels do not tell them apart"},
-    {"status": "known, scheduled", "severity": "S2", "id": "atlas-controls-dup", "route": "/atlas", "selector": "#atlas-menu a[href=\"/research\"], a[href=\"#atlas-areas\"], a[href=\"#atlas-data\"]", "note": "Controls menu repeats Quick jump and Data & sources shown as map controls (U5-U7)"},
-    {"status": "known, scheduled", "severity": "S2", "id": "research-eyebrow", "route": "/research", "note": "eyebrow 'Riset · metode' against 'Riset & metode' elsewhere (U5-U7)"},
-    {"status": "known, scheduled", "severity": "S2", "id": "wrap-quickjump", "route": "/ @320", "selector": "iframe summary.atlas-panel-summary", "note": "the + drops to its own line (U5-U7)"},
-    {"status": "accepted as content, S2", "severity": "S2", "id": "SP-14-observations", "pattern": "SP-14", "route": "/ @1440", "selector": "section.panel.observations", "note": "scrollHeight 1059-1076 in clientHeight 846; five weather rows plus five model-AQI rows. Real content, per the coordinator's ruling. The right panel fits (alerts-panel 846/846)."},
-    {"status": "known, scheduled", "severity": "S2", "id": "F8/F10/F11", "route": "/atlas, /research", "note": "native language select on /atlas masthead; floating map controls wrap at 320/390; /research source links 19-20px high"},
-    {"status": "advisory, not a finding", "id": "MSH-02", "selector": ".lens-scroll button; #alerts-panel .warning button 'Show affected area'", "measurement": "24x24 around one glyph (wRatio 6.62); 129x44 for a 16px label"}
+    {
+      "status": "open; also on live, not introduced by this diff",
+      "severity": "S0",
+      "id": "nav-gap-1001-1199",
+      "pattern": "SP (content unreachable)",
+      "route": "/ @1001-1199 (tested 1001, 1024, 1025, 1100, 1199; id and en)",
+      "selector": "#city-navigation > summary; #city-navigation nav.sections > *",
+      "measurement": "summary computed display:none (width 0), details closed, 0 of 11 navigation items visible or hit-testable; no other [data-open] control on the page; side panels are not shown below 1200. At 1000 the Menu button is there (47px), at 1200 the inline nav has 11/11 items. Between them Weather, Flood, Transit, Civic, Citizen services, Method, Sources, Warnings, Full atlas and Research cannot be reached by pointer or keyboard. The Menu button is switched on by max-width:1000px, the inline nav by min-width:1200px (jakarta-design.css:629 and :313).",
+      "note": "This also breaks contract 5: research.html:285 sends the reader to 'Menu → Method' and at iPad-landscape width there is no Menu."
+    },
+    {
+      "status": "open",
+      "severity": "S2",
+      "id": "stale-pointer-sources-and-method",
+      "route": "/ Method dialog",
+      "selector": "public/dashboard.html:62 p[data-en^='Download the source catalogue']",
+      "measurement": "text still reads 'Sources & method exports the fetched evidence' / 'Sumber & metode mengekspor bukti'; the menu item is now 'Sources' / 'Sumber'",
+      "note": "contract 5: a pointer to a name that no longer exists"
+    },
+    {
+      "status": "open",
+      "severity": "S2",
+      "id": "language-control-not-one",
+      "route": "/, /atlas, /research",
+      "selector": "#language-toggle; .city-controls select#language; dialog .modal-toolbar [data-language-switch]; #atlas-language; .bar #lang",
+      "measurement": "five renderings of one control: dashboard masthead 'EN'/'ID' 24x25 (phone) and 27x30 (desktop), white fill; dashboard Controls drawer still holds a 'Bahasa' select row 278x64; dashboard dialogs 'English'/'Bahasa Indonesia' 64x36 and 118x36; atlas 'EN'/'ID' 30x24 grey fill; research 'English'/'Bahasa' 52-56x30",
+      "note": "contract 1 is met on /atlas (the select is gone) and not across the three routes; the dashboard keeps two controls for language"
+    },
+    {
+      "status": "open",
+      "severity": "S2",
+      "id": "gift-line-two-wordings",
+      "route": "/ footer against /atlas footer and README",
+      "selector": "body > footer span[data-en^='A gift']; .atlas-footer-meta",
+      "measurement": "dashboard: 'A gift to Jakarta from depa · Smart City Thailand Office · ASCN'; atlas drawer and README: 'A gift to our friends in Jakarta from depa Thailand · Smart City Thailand Office · ASEAN Smart Cities Network'. The dashboard line drops 'Thailand' and abbreviates the network to ASCN, which a Jakarta reader may not know",
+      "note": "The dashboard footer is display:none below 1200 (rect 0x0 at 320-1024), so on a phone the dashboard's own gift line and the Kiki Yunita dedication never render; both are reachable there only at the bottom of the embedded atlas 'Data & sources' drawer (measured visible at 390 and 1024, id and en). Footer hiding is the same on live."
+    },
+    {
+      "status": "open",
+      "severity": "S2",
+      "id": "research-targets-under-24",
+      "route": "/research, all widths",
+      "selector": "main p > a (research.html:228, :261, :285)",
+      "measurement": "link rows 20px high: 'Periksa bukti di peta' 127x20, 'ASMC' 36x20, 'NEA / data.gov.sg' 108x20, 'NASA FIRMS' 76x20, 'Coba neraca air…' 202x20, 'Input & metode…' 231x20, 'JSON' 35x20, 'CSV' 24x20, 'buildings' 58x20. Live has 12 under 24px, this build 10: 'Buka di peta' and the licence summary are fixed",
+      "note": "lines 228 and 261 are stand-alone link rows, not links inside a sentence, so the WCAG inline exemption does not cover them. 'CC BY-NC' (46x16) is inside a sentence and is exempt."
+    },
+    {
+      "status": "open",
+      "severity": "S2",
+      "id": "map-share-under-60-at-1200",
+      "pattern": "MP-01",
+      "route": "/ @1200x800 and 1201x800",
+      "selector": "#city-map (frame) and #atlas-map inside it",
+      "measurement": "frame 61.4% of the first screen, map canvas inside the frame 59.3% (792x719 after the 26px lens strip). 1280x720: 60.5%; 1280x800: 61.2%; 1366x768: 61.4%; 1440x900: 62.6% (slop-check samples 62%); 1920x1080: 70.8%. Live at 1280 was 57.5% frame, 1440 61.9%",
+      "note": "contract 6 holds from about 1250 up and misses by under a point at the narrowest three-column width. The checker only samples 1440 on desktop, so nothing gates this."
+    },
+    {
+      "status": "open",
+      "severity": "S2",
+      "id": "observations-rail-scroll-grew",
+      "pattern": "SP-14",
+      "route": "/ @1280 and 1440",
+      "selector": "section.panel.observations",
+      "measurement": "rail narrowed 220 -> 184px at 1280 and 200px at 1440; 'Kota Adm. Jakarta Pusat · Hujan Ringan' now wraps to two lines in every weather row. scrollHeight/clientHeight: 1280 id 1165/746 (live 1076/746), en 1091/746 (live 1059/746); 1440 id 1106/846 (live 1076/846). Right panel still fits (746/746, 846/846)",
+      "note": "not newly overflowing, the existing accepted scroll is up to 89px longer; nothing is clipped and there is no sideways overflow"
+    },
+    {
+      "status": "open",
+      "severity": "S2",
+      "id": "outage-since-is-tab-time",
+      "route": "/",
+      "selector": "public/dashboard.js outageNote/failedSince",
+      "measurement": "with /api/jakarta/alerts aborted and /api/jakarta/weather answering 503 the notes read 'BMKG peringatan: tidak tersedia sejak 10.43 WIB.' and 'BMKG weather: unavailable since 10:43 WIB.'; 10:43 was the moment this tab loaded",
+      "note": "contract 3 is met as written (feed named, a time given, both languages, status line 'Data 3/5 !'). The time is when this browser tab first saw the failure and resets on reload, while the sentence reads as when the feed went down."
+    },
+    {
+      "status": "known, unchanged",
+      "severity": "S2",
+      "id": "wrap-quickjump",
+      "route": "/atlas @320 id",
+      "selector": "summary.atlas-panel-summary (Lompat cepat)",
+      "measurement": "the + drops to its own line with the Controls menu open at 320"
+    },
+    {
+      "status": "note",
+      "severity": "S3",
+      "id": "dead-translation",
+      "selector": "public/translations.js:33 'How it is built': 'Cara dibuat'",
+      "note": "no caller left after the rename"
+    }
   ],
   "verified": [
-    "Previous S1 closed: the Menu drawer is on screen at 320, 390, 768 and 1000 in id and en (nav x=65 at 320-600, x=83 at 601-1000; right edge 245 and 263, inside every viewport). All 11 rows are 32px high, left aligned, not clipped (scrollWidth within clientWidth) and hit-testable at their centre (elementFromPoint returns the row). Also checked at 345, 346, 400, 600, 601, 999, 1001, 1200: no overflow; the inline nav takes over above 1000.",
-    "At 320 and 390 in both languages every one of the eight dialog items opened its dialog when clicked from the open drawer; links are #workspace, /atlas?lang=<lang> and /research",
-    "30 renders (3 routes x 5 widths x 2 languages): no sideways overflow",
-    "Earlier closures still hold: alerts-panel 846/846 at 1440, earthquake card on the first screen (y=290 with today's bulletin); lens strip cue and deep link ?lens=haze behave at 320, 390, 1440",
-    "slop-check: verdict=passed S0=0 findings=0"
+    "42 local renders and 42 live renders (3 routes x 7 widths x 2 languages): no sideways overflow anywhere (scrollWidth - innerWidth = 0); screenshots read at 320, 390, 1024, 1280, 1440",
+    "Contract 2: computed font-size and z-index of every element (and ::before/::after) compared between this build and live on /, the embedded atlas, /atlas and /research at 390 and 1440: 0 differences on / and /research and /atlas 1440; the only 2 on /atlas 390 belong to the city-watch block that was moved into the Controls menu on purpose",
+    "Contract 3: outage note names the feed and a time in id and en (see finding outage-since-is-tab-time for the caveat)",
+    "Contract 4: gift line present in the dashboard footer (1200 and up, five spans on one 15px row, no wrap or clip at 1200, 1280, 1366, 1440, 1920, 2560), in the atlas footer inside Data & sources (390 and 1440, id and en, 11px, ink rgb(54,88,97) on rgb(245,248,246)), and in README.md:3; the Kiki Yunita line is still in all three",
+    "Contract 5: Menu reads Metode, Sumber, Riset ↗ / Method, Sources, Research ↗ at every width where a menu exists; dialog toolbars read the same names; atlas Controls and the floating door read Riset / Research; research eyebrow and tab title read Riset / Research",
+    "Menu drawer at 320, 390, 768 in id and en: on screen (x 65-83, width 180), 11 rows of 32px, none clipped, all hit-testable; all 8 dialogs open from it at 320, 390, 768, 1024 (by script click) and 1440, on screen, no sideways overflow inside",
+    "Atlas at 430 and below: city watch sits at the top of Controls and the floating Research door is hidden, leaving Layers, Data & sources and Quick jump over the map (live has five clusters and a two-row tool group 302x63); at 768 and up nothing moved",
+    "Atlas Controls drawer and Data & sources drawer opened at 320, 390, 768, 1024, 1440 in both languages: on screen, scroll inside when taller than the viewport",
+    "One identity: the JKTx mark and wordmark (Source Sans 3, 18px, 16x20 icon) render on /atlas and /research; the dashboard keeps 22px on desktop and 18px on phone",
+    "Language toggle on / switches nav, footer and the embedded atlas to English in one tap",
+    "slop-check as gate-local runs it: verdict=passed S0=0 findings=0 suppressed=3 advisory=58 unverified=0; the withdrawn MP-01 allowance is not needed at 1440 (62% visible, 64% frame)"
   ],
   "keptOnPurpose": [
-    {"item": "dashboard map share 58% at 1440 (checker suppresses MP-01)", "styleLine": "STYLE.md Allow: rule dashboard-map-share in jakarta-design.css"},
-    {"item": "research first screen as a composed two-column index (MSH-03 suppressed)", "styleLine": "STYLE.md Allow: rule research-figures in research.html"},
-    {"item": "drawer rows 32px, lens-scroll cue 24px, map controls 44px", "styleLine": "STYLE.md Layout: Dense text-control groups use the adopted24px floor, lens-panel controls32px, map zoom/rotate44px"}
+    {
+      "item": "research first screen as a composed two-column index (MSH-03 suppressed)",
+      "styleLine": "STYLE.md Allow: rule research-figures in research.html"
+    },
+    {
+      "item": "drawer rows 32px, masthead text controls 24px, map zoom 44px",
+      "styleLine": "STYLE.md Layout: Dense text-control groups use the adopted24px floor, lens-panel controls32px, map zoom/rotate44px"
+    },
+    {
+      "item": "observations rail scrolls inside its column",
+      "styleLine": "previous receipt: accepted as content (SP-14-observations)"
+    }
   ],
   "unverified": [
-    "geometry-audit did not pass this time: two runs against this server both ended 'UNVERIFIED: 20 panels had no data, so nothing was proved' (air panel did not populate, rain flow syn850 and haze flow haze850 did not start, polder budget did not compute, at 390 and 375 and the other phone widths). The machine was loaded (load average about 6-7, another geometry-audit process running) and the same audit passed on this server in the two earlier rounds. The only UI change since then is the Menu drawer CSS on the dashboard, which that audit does not touch, but the atlas-lens geometry was therefore not re-proved at this fingerprint",
-    "Not rendered on a real phone or the iOS simulator; widths were emulated desktop Chrome viewports",
-    "Live production URL not rendered: only this local build with live upstream data",
-    "slop-check ran against the local build with no upstream data in some panels",
-    "Keyboard order and screen-reader output for the Menu drawer, the lens-scroll buttons and the Read in full button not tested",
-    "Dark and high-contrast themes not rendered",
-    "Dashboard dialogs opened at 390 in the previous round and by click at 320 and 390 now; not opened at 768 or 1024",
-    "Menu drawer link items (Full atlas, Research & method) were read for their href but not followed"
+    "3D buildings and waterways did not render on the local server: /jakarta-buildings.pmtiles and /jakarta-waterways.pmtiles answer 404 there, so every local map screenshot shows satellite imagery, rail lines and two landmark towers only. Map composition with the full building layer was seen on live only",
+    "Not rendered on a real phone or the iOS simulator; all widths are emulated desktop Chrome viewports",
+    "geometry-audit, the spatial gate, the chrome census, the ratchet and npm test were not run by me; only slop-check",
+    "Dark (coastal night) and high-contrast themes not rendered",
+    "Keyboard order, focus return and screen-reader output for the new atlas language button, the moved city watch and the dialogs not tested",
+    "Token check covers the default state of each page at 390 and 1440 in English; open drawers, lens popups and the other five widths were not diffed against live",
+    "Dialogs at 1024 were opened by script click because no control exists there to click (finding nav-gap-1001-1199)",
+    "Viewport change across 430px while the atlas is open (the matchMedia listener that moves city watch back) not exercised",
+    "Indonesian wording of the gift line and labels read for consistency only, not checked by a native speaker",
+    "Outage note tested for two feeds by blocking requests in the browser; a real upstream outage and the three other feeds were not"
   ],
   "tools": {
-    "slopCheck": "verdict=passed S0=0 findings=0 suppressed=4 advisory=56 unverified=0 (local build)",
-    "geometryAudit": "UNVERIFIED twice (20 panels had no data); earlier rounds PASS on the same server",
-    "playwright": "own scripts in the audit scratchpad: drawer measure and click sweep at 8 widths, 30 renders, panel scroll metrics, lens strip probes"
+    "slopCheck": "verdict=passed S0=0 findings=0 suppressed=3 advisory=58 unverified=0 (local build)",
+    "playwright": "own scripts in the audit scratchpad (audit-d): sweep.mjs 84 renders, interact.mjs menu/dialog/drawer sweep, probe.mjs breakpoints + Controls + outage, nav.mjs 1000-1200 reachability on local and live, tokens.mjs computed-style diff, foot.mjs gift line, net.mjs failed requests"
   }
 }
