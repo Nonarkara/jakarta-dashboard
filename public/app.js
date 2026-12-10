@@ -1452,6 +1452,7 @@ async function applyEnvironmentOverlay() {
   document.getElementById('atlas-radar-frame-control').hidden = !radar;
   document.getElementById('atlas-radar-coverage-control').hidden = !radar;
   renderEnvironmentEvidence(product);
+  if (IMAGERY_LENSES.includes(activeLens)) renderLensEvidence();
   if (!mapInstance) { setToggleLabel('atlas-environment-status', '3D map unavailable; reference data is below.'); return; }
   await styleReady;
   if (token !== environmentRequest) return;
@@ -1488,7 +1489,6 @@ async function refreshEnvironment(force) {
   // A refused request was never measured. It is not an unavailable source, and
   // the status must not tell the reader to reload a request that was refused.
   const refused = refusalFor('/api/atlas/environment');
-  if (IMAGERY_LENSES.includes(activeLens)) renderLensEvidence();
   if (!environmentData) { setToggleLabel('atlas-environment-status', refused || 'Environmental sources unavailable. Reload or refresh to retry.'); }
   await applyEnvironmentOverlay();
   if (!environmentData) setToggleLabel('atlas-environment-status', refused || 'Environmental sources unavailable. Reload or refresh to retry.');
@@ -2505,7 +2505,9 @@ function renderLensEvidence() {
     body.textContent = lensText('Building heights mix tagged measurements and derived estimates. Unknown heights stay flat. Explore Data & sources below.', 'Tinggi bangunan memadukan pengukuran bertag dan perkiraan turunan. Tinggi yang tidak diketahui tetap datar. Lihat Data & sumber di bawah.');
   } else {
     const product = selectedEnvironmentProduct();
-    if (product?.available && product.tiles?.length) {
+    if (document.getElementById('atlas-environment-layer').value === 'none') {
+      body.textContent = translateUi('No environmental overlay selected.');
+    } else if (product?.available && product.tiles?.length) {
       body.textContent = product.source + ' · ' + lensText('See the observation time and legend in the map evidence panel.', 'Lihat waktu pengamatan dan legenda di panel bukti peta.');
     } else {
       body.textContent = refusalFor('/api/atlas/environment') || (environmentData === undefined
