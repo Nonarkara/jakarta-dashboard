@@ -11,18 +11,52 @@
 // Exit code 0 = pass, 1 = fail.
 
 import { strict as assert } from "node:assert";
+import { setTimeout as delay } from "node:timers/promises";
 
 const BASE = process.env.ATLAS_BASE || "https://jakarta.nonarkara.org";
 
-async function fetchText(path) {
-  const r = await fetch(BASE + path);
-  if (!r.ok) throw new Error(`${path} -> ${r.status}`);
-  return r.text();
+const REQUEST_TIMEOUT_MS = 15_000;
+const TRANSIENT_CODES = new Set(["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"]);
+
+async function request(url, init, read) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      // Consume the partial response inside the retry boundary: the socket
+      // can disconnect after the headers arrive.
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      return await read(response);
+    } catch (error) {
+      const cause = error.cause ?? error;
+      const transient = error.name === "TimeoutError" || TRANSIENT_CODES.has(cause.code);
+      if (!transient || attempt === 3) throw error;
+      console.warn(`  RETRY ${new URL(url).pathname} after ${cause.code ?? error.name} (${attempt}/3)`);
+      await delay(attempt * 500);
+    }
+  }
 }
 
-async function fetchHead(path) {
-  const r = await fetch(BASE + path, { method: "HEAD" });
-  return { status: r.status, headers: Object.fromEntries(r.headers) };
+export async function checkArchiveRange(url) {
+  await request(url, { headers: { Range: "bytes=0-127" } }, async (response) => {
+    if (response.status !== 206) await response.body?.cancel();
+    assert.equal(response.status, 206, "expected 206 Partial Content");
+    const range = response.headers.get("content-range");
+    const rangeMatch = /^bytes 0-127\/(\d+)$/.exec(range ?? "");
+    assert.ok(rangeMatch && Number(rangeMatch[1]) >= 128, `invalid Content-Range: ${range}`);
+    const body = Buffer.from(await response.arrayBuffer());
+    assert.equal(body.length, 128, "expected 128 archive bytes");
+    assert.equal(body.toString("ascii", 0, 7), "PMTiles", "invalid archive signature");
+    assert.equal(body[7], 3, "expected PMTiles version 3");
+  });
+}
+
+async function fetchText(path) {
+  return request(BASE + path, {}, async (response) => {
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`${path} -> ${response.status}`);
+    }
+    return response.text();
+  });
 }
 
 async function check(name, fn) {
@@ -123,30 +157,24 @@ async function main() {
   });
 
   await check("/jakarta-buildings.pmtiles responds with Range support", async () => {
-    const r = await fetch(BASE + "/jakarta-buildings.pmtiles", {
-      headers: { Range: "bytes=0-127" },
-    });
-    assert.equal(r.status, 206, "expected 206 Partial Content");
-    const cr = r.headers.get("content-range");
-    assert.match(cr, /^bytes 0-127\/\d+$/, `expected content-range like bytes 0-127/<size>, got ${cr}`);
+    await checkArchiveRange(BASE + "/jakarta-buildings.pmtiles");
   });
 
   await check("/jakarta-waterways.pmtiles responds with Range support", async () => {
-    const r = await fetch(BASE + "/jakarta-waterways.pmtiles", {
-      headers: { Range: "bytes=0-127" },
-    });
-    assert.equal(r.status, 206, "expected 206 Partial Content");
+    await checkArchiveRange(BASE + "/jakarta-waterways.pmtiles");
   });
 
   await check("/jakarta-buildings.pmtiles has CORS for the dashboard origin", async () => {
-    const r = await fetch(BASE + "/jakarta-buildings.pmtiles", {
+    await request(BASE + "/jakarta-buildings.pmtiles", {
       method: "OPTIONS",
       headers: {
         Origin: "https://jakarta.nonarkara.org",
         "Access-Control-Request-Method": "GET",
       },
+    }, async (response) => {
+      await response.body?.cancel();
+      assert.equal(response.headers.get("access-control-allow-origin"), "*");
     });
-    assert.equal(r.headers.get("access-control-allow-origin"), "*");
   });
 
   const ok = process.exitCode !== 1;
@@ -154,7 +182,7 @@ async function main() {
   process.exit(ok ? 0 : 1);
 }
 
-main().catch((e) => {
+if (import.meta.main) main().catch((e) => {
   console.error("smoke test crashed:", e);
   process.exit(2);
 });

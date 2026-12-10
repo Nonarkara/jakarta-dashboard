@@ -94,7 +94,8 @@ assert.equal(labelPosition(0,0,100,100,{width:20,height:20},[]),null,'too small 
 const edge=labelPosition(1070,1070,60,36,{width:1080,height:1080},[]);
 assert.ok(edge.x+edge.width<=1076&&edge.y+edge.height<=1076,'edge labels stay inside');
 const pkg=JSON.parse(read('package.json'));
-assert.match(pkg.scripts.test,/npm run audit:design/,'design contracts run in every full test/release');
+assert.equal(pkg.scripts.test,'node scripts/run-tests.mjs','package.json delegates test suite to run-tests.mjs');
+assert.match(read('scripts/run-tests.mjs'),/npm run audit:design/,'design contracts run in every full test/release');
 assert.match(read('AGENTS.md'),/ANTI-SLOP-DESIGN/,'instructions travel with the repository');
 console.log('PASS anti-slop contracts, preserved visuals, independent loading, truthful unknowns, motion and language continuity');
 

@@ -1,3 +1,21 @@
+## Current state (10 December 2026)
+
+> **Note:** Chronological session entries below append at the **bottom** of this file (some early October notes sit above later ones). Read this summary and the bottom entries first.
+
+- **Live URL:** `https://jakarta.nonarkara.org` (canonical Worker `https://jakarta-3d-atlas.drnon.workers.dev`)
+- **Cloudflare Worker:** `jakarta-3d-atlas`
+- **Build ID source:** `ATLAS_BUILD_TAG` in `public/app.js` (also stamped into `public/index.html`, `public/dashboard.html`, `public/dashboard.js`, `public/research.html`)
+- **Production gate:** `bash scripts/gate-local.sh` (also mirrored by `.github/workflows/gate.yml`)
+- **Canonical release:** `RELEASE_AGENT=<name> npm run release` (`scripts/deploy-live.sh`; never run `wrangler deploy` directly), then `git push origin main`
+- **Three anti-slop lock layers:**
+  1. Commit hook: `.githooks/pre-commit` (`bash scripts/install-hooks.sh` once per clone)
+  2. Gate ratchet: `scripts/slop-ratchet.mjs` (0 new S1 allowed; S0 always fails)
+  3. Release review receipt: `scripts/check-review-receipt.mjs` checks `design/review-receipt.json` (`uiFingerprint` of `public/*.{css,html}` + independent auditor != builder)
+- **Open owner items:**
+  - Walkthrough with Indonesian friend in Jakarta + three pilot gaps
+  - Agency data-use terms & better elevation source (BIG DEMNAS / LiDAR)
+  - Remaining `docs/PLAN-2026-12-09.md` items: U8 Step B type-size merges (with screenshots), P5 full lens-by-lens walkthrough, P6 i18n expansion, P7 keyboard/focus-trap/reduced-motion pass, H2 evidence-archive cleanup (`docs/` is ~256 MB)
+
 ## Coastal forecast and land-cover evidence · 15 October 2026
 
 > **Code playbook:** `BEST-PRACTICES.md` in this directory — 16 cross-project code rules every codebase follows. Read on first open.
