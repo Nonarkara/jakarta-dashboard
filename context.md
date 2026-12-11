@@ -1,4 +1,4 @@
-## Current state (10 December 2026)
+## Current state (11 December 2026)
 
 > **Note:** Chronological session entries below append at the **bottom** of this file (some early October notes sit above later ones). Read this summary and the bottom entries first.
 
@@ -6,15 +6,15 @@
 - **Cloudflare Worker:** `jakarta-3d-atlas`
 - **Build ID source:** `ATLAS_BUILD_TAG` in `public/app.js` (also stamped into `public/index.html`, `public/dashboard.html`, `public/dashboard.js`, `public/research.html`)
 - **Production gate:** `bash scripts/gate-local.sh` (also mirrored by `.github/workflows/gate.yml`)
-- **Canonical release:** `RELEASE_AGENT=<name> npm run release` (`scripts/deploy-live.sh`; never run `wrangler deploy` directly), then `git push origin main`
+- **Canonical release:** `RELEASE_AGENT=<name> npm run release`, then `git push origin main`. To verify an existing stamp and recover evidence, use `npm run release -- --verify-live <build-tag>`.
 - **Three anti-slop lock layers:**
   1. Commit hook: `.githooks/pre-commit` (`bash scripts/install-hooks.sh` once per clone)
   2. Gate ratchet: `scripts/slop-ratchet.mjs` (0 new S1 allowed; S0 always fails)
-  3. Release review receipt: `scripts/check-review-receipt.mjs` checks `design/review-receipt.json` (`uiFingerprint` of `public/*.{css,html}` + independent auditor != builder)
+  3. Release review receipt: `scripts/check-review-receipt.mjs` checks `design/review-receipt.json` (`uiFingerprint` of `public/*.{css,html,js,mjs}` + independent auditor != builder)
 - **Open owner items:**
   - Walkthrough with Indonesian friend in Jakarta + three pilot gaps
   - Agency data-use terms & better elevation source (BIG DEMNAS / LiDAR)
-  - U8 merged the 15 px atlas headings into the 14 px token. P5–P7 walkthrough evidence covers all 16 lens selections and eight menu dialogs at 390 px and 1440 px in both languages, with controlled refusal and City watch tests. Further type-size merges and the full simulated provider-state matrix still need evidence.
+  - [Provider-state checks](docs/probe-2026-12/provider-states.md) records tested warning and imagery states, all nine keyboard journeys, deferred reference downloads and the remaining matrix. The existing 14 px atlas heading token remains in use.
   - H2 moved 18 dated evidence folders to the verified `evidence-archive` ref. The [documentation index](docs/INDEX.md) pins their original paths, and `docs/` uses about 95 MB on disk.
 
 ## Coastal forecast and land-cover evidence · 15 October 2026

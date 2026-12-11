@@ -2,6 +2,8 @@
 
 The release runbook covers production checks. The MSH record names the current measured build. Dated plans and audits record decisions from their sessions.
 
+- [Provider-state, keyboard and startup checks](probe-2026-12/provider-states.md)
+
 ## Current references
 
 - [ANTI-SLOP-DESIGN](ANTI-SLOP-DESIGN.md)

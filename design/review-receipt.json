@@ -1,10 +1,10 @@
 {
-  "uiFingerprint": "fd62ae193c77c2d3af5118e1d8f07f53be254b0c2b6484e13c81607381e0f24f",
+  "uiFingerprint": "6c196743a3c6f80ccea20687b74e1be8fe5b0c4edfdd826e93154d0ae59d7437",
   "auditor": "Codex Astra",
   "reviewer": "Codex Astra",
   "builder": "Codex Sol",
   "verdict": "PASS",
-  "scope": "Deferred dashboard reference assets, imagery loading, unavailable and recovery states, and Air lens control clearance at normal text size",
+  "scope": "R2 at 69733d4 covers deferred dashboard reference assets, imagery loading and recovery, keyboard journeys and Air lens clearance at normal text size. R3 at fcdde62 covers release recovery, UI fingerprinting, deployed byte verification and browser retry handling.",
   "url": "http://127.0.0.1:8978/",
   "airLensUrl": "http://127.0.0.1:8981/atlas?lens=air&lang=id",
   "widths": [
@@ -39,13 +39,26 @@
       "status": "closed",
       "id": "SP-04",
       "note": "At normal text size, restoring the old offsets reproduced a 39.6 × 13 px overlap on Indonesian Quick jump at 320 × 568. The revised wind chip ends at y=488 and Quick jump starts at y=491 in Indonesian and y=511 in English."
+    },
+    {
+      "status": "closed",
+      "id": "release-stamp-identity",
+      "note": "Recovery rejects a stamp mentioned only in the commit body, a wrong parent, an unexpected stamp path and a changed Worker configuration. Repeating an identical capture retains the evidence commit."
+    },
+    {
+      "status": "closed",
+      "id": "evidence-publication-guard",
+      "note": "An edge mismatch stops publication. A concurrent edit in the evidence directory survived the failed recovery."
     }
   ],
   "verified": [
     "Independent browser passes for all sixteen lenses at 390 px Indonesian and 1440 px English.",
     "The nine dialogs passed across the five width and theme cases. Independent checks confirmed on-demand ISPU, civic and transit data and working evidence export.",
     "Reviewed Air screenshots with a controlled wind response. At 320 and 390 px, all five settled hit points reached Quick jump and clicks opened it in both languages. At 390 px the gap was 7 px.",
-    "At every width from 341 to 344 px the open evidence panel cleared the compass by 14 px in Indonesian and 22 px in English. The controls also cleared at 340, 345, 360, 379, 380 and 381 px."
+    "At every width from 341 to 344 px the open evidence panel cleared the compass by 14 px in Indonesian and 22 px in English. The controls also cleared at 340, 345, 360, 379, 380 and 381 px.",
+    "The public files in the rebased R3 candidate match the reviewed R2 tree at 69733d4.",
+    "The recovery, release snapshot and review receipt fixtures passed. The classifier accepted the actual Chrome startup failure and refused a mixed product and transport error log.",
+    "Intercepted fetches exercised three matching byte checks for each of 37 first-party page and runtime files and seven evidence files on each configured host."
   ],
   "keptOnPurpose": [
     "Established map column grid and type scale."
@@ -53,9 +66,11 @@
   "unverified": [
     "Imagery fixtures verify source metadata and recovery. Live raster pixels and the full expanded geometry sweep were outside the independent review.",
     "The inherited wide Warnings dialog remains a compactness follow-up.",
-    "Open at 200% mobile text. The expanded Air panel, compass and Quick jump overlap in both languages at 320 and 390 px. At 320 px the center and both upper hit points failed with both the previous and revised offsets."
+    "Open at 200% mobile text. The expanded Air panel, compass and Quick jump overlap in both languages at 320 and 390 px. At 320 px the center and both upper hit points failed with both the previous and revised offsets.",
+    "R3 verification used temporary Git repositories and simulated network responses. Production deployment and live byte convergence are separate release checks."
   ],
   "tools": {
-    "browser": "Chromium through Playwright"
+    "browser": "Chromium through Playwright",
+    "release": "Bash syntax check, Node.js fixtures, disposable Git repositories and intercepted fetches"
   }
 }

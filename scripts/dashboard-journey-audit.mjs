@@ -13,16 +13,15 @@ const dialogs = [
 ];
 
 export async function auditDashboardJourney(browser, base) {
-  for (const [width, lang, theme] of [[320,'id','contrast'], [390,'en','light'], [768,'id','dark'], [1024,'en','contrast'], [1440,'id','light']]) {
+  const layouts = [[320,'contrast'], [390,'light'], [768,'dark'], [1024,'contrast'], [1440,'light']];
+  for (const [width, theme, lang] of layouts.flatMap(layout=>['id','en'].map(lang=>[...layout,lang]))) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width < 700, reducedMotion: 'reduce' });
     const page = await context.newPage();
     const requests = [];
     const errors = [];
     let healthMode = 'offline';
     let finishRoute;
-    let interceptedRoute;
     const routeGate = new Promise(resolve=>{finishRoute=resolve;});
-    const routeSeen = new Promise(resolve=>{interceptedRoute=resolve;});
     let routeFinished;
     const routeSettled = new Promise(resolve=>{routeFinished=resolve;});
     page.on('request', request => requests.push(new URL(request.url()).pathname));
@@ -35,9 +34,8 @@ export async function auditDashboardJourney(browser, base) {
       return route.continue();
     });
     await page.route('**/data/jakarta-v1/route-*.json*', async route => {
-      interceptedRoute();
       await routeGate;
-      try { await route.fulfill({response:await route.fetch()}); }
+      try { await route.fulfill({response:await route.fetch({timeout:12000})}); }
       finally { routeFinished(); }
     });
     try {
@@ -59,8 +57,9 @@ export async function auditDashboardJourney(browser, base) {
         const bounds = await dialog.evaluate(el => ({ width: el.scrollWidth, client: el.clientWidth, focused: el.contains(document.activeElement) }));
         assert.ok(bounds.width <= bounds.client + 1 && bounds.focused, id+' fits the viewport and owns keyboard focus');
         if (id==='mobility-dialog') {
+          const request = page.waitForRequest(/\/data\/jakarta-v1\/route-[^/?]+\.json/, {timeout:15000});
           await dialog.locator('.route-result').first().press('Enter');
-          await routeSeen;
+          await request;
         }
         if (id==='civic-dialog') {
           finishRoute();

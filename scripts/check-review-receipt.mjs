@@ -7,9 +7,9 @@
 //
 // The receipt is design/review-receipt.json, written by the auditor after the
 // independent audit in docs/PLAN-2026-12-09.md §7. It names a UI fingerprint:
-// a hash of every public/*.css and public/*.html with the `?v=` cache-busters
-// stripped, so the release's own stamp does not invalidate it. Any other change
-// to a stylesheet or a page changes the fingerprint and needs a new review.
+// a hash of the first-party pages, styles and browser modules under public/.
+// Only cache-busters and the two build constants written by the release script
+// are normalized. A JavaScript-only behavior edit needs a fresh review.
 //
 // Refused when: no receipt; fingerprint stale; verdict is not PASS; auditor is
 // missing, equals the receipt's builder, or equals the Agent: trailer of the
@@ -25,11 +25,20 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
+const UI_FILE = /\.(css|html|js|mjs)$/;
+const CACHE_BUSTER = /\?v=jakarta-atlas-\d{8}-\d+-[a-f\d]{7,40}/g;
+const BUILD_CONSTANTS = {
+  'app.js': /^const ATLAS_BUILD_TAG = "jakarta-atlas-\d{8}-\d+-[a-f\d]{7,40}";$/m,
+  'dashboard.js': /^const DASHBOARD_BUILD = 'jakarta-atlas-\d{8}-\d+-[a-f\d]{7,40}';$/m,
+};
+
 export function uiFingerprint(root = ROOT) {
   const dir = path.join(root, 'public');
   const hash = createHash('sha256');
-  for (const name of readdirSync(dir).filter((f) => /\.(css|html)$/.test(f)).sort()) {
-    const text = readFileSync(path.join(dir, name), 'utf8').replace(/\?v=[^"'\s)]+/g, '');
+  for (const name of readdirSync(dir).filter(name => UI_FILE.test(name)).sort()) {
+    let text = readFileSync(path.join(dir, name), 'utf8');
+    if (name.endsWith('.html')) text = text.replace(CACHE_BUSTER, '?v=BUILD');
+    if (BUILD_CONSTANTS[name]) text = text.replace(BUILD_CONSTANTS[name], 'const RELEASE_BUILD_STAMP;');
     hash.update(name).update('\0').update(text).update('\0');
   }
   return hash.digest('hex');
@@ -39,7 +48,7 @@ export function uiFingerprint(root = ROOT) {
 export function lastUiAgent(root = ROOT) {
   try {
     const out = execFileSync('git', ['log', '-20', '--format=%s%x1f%(trailers:key=Agent,valueonly,separator=%x2c)%x1e', '--',
-      'public/*.css', 'public/*.html'], { cwd: root, encoding: 'utf8' });
+      'public/*.css', 'public/*.html', 'public/*.js', 'public/*.mjs'], { cwd: root, encoding: 'utf8' });
     for (const row of out.split('\x1e')) {
       const [subject, agent] = row.trim().split('\x1f');
       if (!subject || subject.startsWith('chore: stamp build')) continue;
@@ -56,7 +65,9 @@ export function judge(receipt, { fingerprint, lastAgent = '' }) {
   if (receipt.verdict !== 'PASS') return `verdict is ${receipt.verdict}, not PASS`;
   const auditor = String(receipt.auditor || '').trim().toLowerCase();
   if (!auditor) return 'no auditor named';
-  if (auditor === String(receipt.builder || '').trim().toLowerCase()) return 'auditor is the builder';
+  const builder = String(receipt.builder || '').trim().toLowerCase();
+  if (!builder) return 'no builder named';
+  if (auditor === builder) return 'auditor is the builder';
   if (lastAgent && auditor === lastAgent.toLowerCase()) return `auditor ${receipt.auditor} also wrote the newest UI commit`;
   return null;
 }

@@ -27,7 +27,7 @@ unless `RELEASE_GATE=1` — and only this script sets it.
 - `RELEASE_AGENT=<your-name>` is set, so the stamp and evidence commits name you.
 - **Review receipt.** `design/review-receipt.json` matches the current UI. The
   release refuses otherwise (`scripts/check-review-receipt.mjs`, right after the
-  gate). If you changed any `public/*.css` or `public/*.html`, a *different*
+  gate). If you changed a first-party page, stylesheet or browser module under `public/`, a *different*
   agent audits the candidate (docs/PLAN-2026-12-09.md §7), then writes the
   receipt with `uiFingerprint` from `node scripts/check-review-receipt.mjs
   --fingerprint`, `verdict: "PASS"`, and its own name as `auditor`, and commits
@@ -36,7 +36,7 @@ unless `RELEASE_GATE=1` — and only this script sets it.
 ## What happens, in order
 
 1. **The gate.** `bash scripts/gate-local.sh` — the same script CI runs, so a
-   gate cannot live in one and not the other. Ten steps: secret scan, `npm ci`,
+   gate cannot live in one and not the other. Twelve steps: secret scan, `npm ci`,
    typecheck, `verify`, the whole test suite, the spatial gate **and its
    falsifier**, the chrome census **and its falsifier**, the slop checker
    (S0 only) **and its fixture falsifier**.
@@ -55,17 +55,16 @@ unless `RELEASE_GATE=1` — and only this script sets it.
    the canonical hostname and then the custom domain.
 8. **Smokes.** `smoke`, `smoke-official-networks`, `smoke-water-context`,
    `smoke:api`, `smoke-haze`, `smoke:dashboard`.
-9. **The rendered audit.** 146 checks against the live page. It is the only gate
+9. **The rendered audit.** Browser checks against the live page. It is the only gate
    that can see a control which renders correctly and swallows its own clicks.
-   It is tried twice: under load the shared Chrome can die mid-run, and a
-   transport death is not a verdict on the page. Only a second failure fails.
+   An explicit browser-process or connection loss allows one retry. Product
+   assertion failures stop the release immediately.
 10. **MSH evidence.** `msh-evidence.mjs` measures the **deployed** build into a
     scratch directory and moves it into `docs/msh` only on success, then commits
     it. A record naming an older build is a receipt for a page that is not
     there, so a failed capture fails the release loudly and prints both builds.
 
-Expect roughly 90 minutes. The census and the slop checker actually run now,
-which is why it is no longer the 9-minute CI it used to be.
+The elapsed time depends on browser startup, the viewport sweep and upstream response times.
 
 ## When it fails
 
@@ -80,8 +79,16 @@ still match, so the tree is left clean.
 
 The stamp commit and the MSH record may or may not exist depending on how far it
 got. **Do not redeploy by hand and do not `wrangler deploy` to "fix" it.** Read
-which check failed, fix that, and release again. The live site is in a real but
-unverified state until you do.
+which check failed and fix it. If the shipped product assets are correct, use
+the existing stamp to rerun exact deployed-byte checks, smokes, rendered audit
+and evidence capture with the release lock held.
+
+```bash
+RELEASE_AGENT=<name> npm run release -- --verify-live <build-tag>
+```
+
+Recovery requires the checked-out build tag and a matching stamp commit. The
+deployed bytes must match on both hosts before recovery can publish evidence.
 
 **The lock is stuck.** A SIGKILL leaves `jakarta-deploy.lock` behind. If no
 deploy is actually running: `rmdir` it. The script prints the path.

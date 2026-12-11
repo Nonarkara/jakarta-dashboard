@@ -45,6 +45,7 @@ const TEST_COMMANDS = [
   'node scripts/test-fires-air-forecast.mjs',
   'node scripts/test-source-catalog.mjs',
   'node scripts/test-release-snapshot.mjs',
+  'node scripts/test-release-recovery.mjs',
   'node scripts/test-place-context.mjs',
   'node scripts/test-city-tools.mjs',
   'node scripts/test-official-networks.mjs',
