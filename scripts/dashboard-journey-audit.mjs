@@ -72,9 +72,13 @@ export async function auditDashboardJourney(browser, base) {
           await page.waitForFunction(() => /unavailable|tidak tersedia/i.test(document.querySelector('#civic-results-status').textContent));
           assert.doesNotMatch(await status.textContent(), /0 matching|0 rekaman/);
         }
+        await dialog.evaluate(el => {
+          el.addEventListener('close', () => { el.dataset.auditClosed = 'true'; }, { once:true });
+        });
         await page.keyboard.press('Escape');
-        await dialog.waitFor({ state: 'hidden' });
-        assert.ok(await page.evaluate(() => document.activeElement !== document.body), id+' returns keyboard focus');
+        await page.waitForFunction(id => document.getElementById(id).dataset.auditClosed === 'true', id);
+        assert.ok(await dialog.evaluate(el => !el.open && !el.contains(document.activeElement)
+          && document.activeElement !== document.body), id+' returns keyboard focus');
       }
       // Reopening the civic dialog explicitly retries the provider.
       healthMode = 'empty';
