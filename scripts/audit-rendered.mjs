@@ -16,9 +16,11 @@
 
 import {findChrome, loadChromium} from './playwright-module.mjs';
 import { mkdirSync } from 'node:fs';
+import {auditDashboardJourney} from './dashboard-journey-audit.mjs';
 import {auditDashboardChrome} from './dashboard-chrome-audit.mjs';
 import {auditAtlasTextReflow} from './atlas-text-reflow-audit.mjs';
 import {auditCensusReadiness} from './census-readiness-browser.mjs';
+import {auditImageryStates} from './imagery-state-audit.mjs';
 import {auditWarnings} from './warning-browser-audit.mjs';
 import {auditStatusClock} from './status-clock-browser-audit.mjs';
 import {auditRefusalSessions} from './refusal-session-audit.mjs';
@@ -554,8 +556,8 @@ for(const width of [1440,390]){
  const ctx=await browser.newContext({viewport:{width,height:900},hasTouch:width<700});
  const page=await ctx.newPage();
  await page.goto(BASE+'/atlas?lang=en&lens=traffic',{waitUntil:'load',timeout:90000});
- const lenses=await page.locator('.atlas-lenses > button[data-lens]').evaluateAll(nodes=>nodes.map(n=>n.dataset.lens).filter(l=>['city','air','rain','haze','green','waterways','exposure','arrival','confidence','traffic','coverage'].includes(l)));
- record('panel-controls@'+width,'all eleven panel lenses are present',new Set(lenses).size===11,lenses.join(', '));
+ const lenses=await page.locator('.atlas-lenses > button[data-lens]').evaluateAll(nodes=>nodes.map(n=>n.dataset.lens));
+ record('panel-controls@'+width,'all sixteen lenses are present',new Set(lenses).size===16,lenses.join(', '));
  for(const lens of lenses){
   const where=`controls-${lens}@${width}`;
   await page.locator('.atlas-lenses > button[data-lens="'+lens+'"]').click();
@@ -587,10 +589,14 @@ for(const width of [1440,390]){
 
 await auditRefusalSessions(browser,BASE);
 record('refusal sessions','Research/haze recovery and independent feeds',true,'actual controllers, current synthetic fixtures, EN/ID and no page errors');
+await auditImageryStates(browser,BASE);
+record('imagery states','all five imagery lenses report selected evidence',true,'two languages, controlled provider responses and recovery');
 await auditWarnings(browser,BASE);
 record('warning lifecycle','bilingual warning states and map expiry',true,'controlled CAP responses, both widths, real atlas iframe and evidence download');
 await auditStatusClock(browser,BASE);
 record('source-clock','time-driven evidence and accessible stable status',true,'controlled real page, no clock-driven status writes, expiry, unavailable feeds and reachable zones');
+await auditDashboardJourney(browser,BASE);
+record('dashboard navigation','all nine keyboard journeys and deferred reference datasets',true,'real dialogs, five widths, three themes, offline and valid empty civic reference');
 await auditDashboardChrome(browser,BASE,{archiveBase:process.env.ARCHIVE_BASE||''});
 record('dashboard composition','real map, compact accessible header, ledger actions and enlarged text',true,'three viewports and original-fault falsifiers');
 await auditAtlasTextReflow(browser,BASE);

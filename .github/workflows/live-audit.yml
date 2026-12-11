@@ -8,7 +8,7 @@
 # release chain looks again until somebody happens to release.
 #
 #   scripts/audit-rendered.mjs   the rendered page a reader actually gets
-#   scripts/geometry-audit.mjs   5 viewports x 11 lenses: overlap, row edges,
+#   scripts/geometry-audit.mjs   7 widths x 2 languages x 16 lenses: overlap, row edges,
 #                                touch targets, box fit, fixed-bar budget
 #
 # The second one had an npm script and no caller anywhere — not in the gate, not

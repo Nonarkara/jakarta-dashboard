@@ -8,13 +8,13 @@ export async function panelReadiness({expand=false,timeoutMs=45000,quietMs=700,p
   let changed=false;
   if(expand)for(const d of body.querySelectorAll('details'))if(!d.open){d.open=true;opened++;changed=true;}
   const pending=[];
-  if(/^(Loading\b|Memuat\b|Joining boundary\b|Menggabungkan batas\b)/i.test(body.textContent.trim()))pending.push('panel loading copy');
+  if(/^(Loading\b|Memuat\b|Joining boundary\b|Menggabungkan batas\b|Checking the imagery source\b|Memeriksa sumber citra\b)/i.test(body.textContent.trim()))pending.push('panel loading copy');
   if(body.getAttribute('aria-busy')==='true')pending.push('panel requests');
   for(const e of body.querySelectorAll('[aria-busy="true"]'))pending.push(e.className||e.tagName);
   // Older lenses have explicit loading copy but no busy attribute yet. Their
   // loading state must terminate too; an outage is a terminal, honest result.
-  for(const e of body.querySelectorAll('p,output,[role="status"]'))if(/^(Loading\b|Memuat\b|Joining boundary\b|Menggabungkan batas\b)/i.test(e.textContent.trim()))pending.push(e.textContent.trim().slice(0,80));
-  for(const node of body.childNodes||[])if(node.nodeType===3&&/^(Loading\b|Memuat\b|Joining boundary\b|Menggabungkan batas\b)/i.test(node.textContent.trim()))pending.push('direct loading text');
+  for(const e of body.querySelectorAll('p,output,[role="status"]'))if(/^(Loading\b|Memuat\b|Joining boundary\b|Menggabungkan batas\b|Checking the imagery source\b|Memeriksa sumber citra\b)/i.test(e.textContent.trim()))pending.push(e.textContent.trim().slice(0,80));
+  for(const node of body.childNodes||[])if(node.nodeType===3&&/^(Loading\b|Memuat\b|Joining boundary\b|Menggabungkan batas\b|Checking the imagery source\b|Memeriksa sumber citra\b)/i.test(node.textContent.trim()))pending.push('direct loading text');
   const controls=[...body.querySelectorAll('button,summary,input,select,textarea')];
   const next=body.textContent+'\n'+controls.map(e=>[e.tagName,e.textContent,e.value,e.disabled,e.hidden].join('|')).join('\n');
   if(changed||next!==signature||pending.length){signature=next;stableSince=pending.length?null:Date.now();}

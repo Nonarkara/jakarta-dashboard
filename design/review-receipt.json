@@ -4,11 +4,12 @@
   "reviewer": "Codex Astra",
   "builder": "Codex Sol",
   "verdict": "PASS",
-  "scope": "BMKG warnings, Flood desk, status, map selection and responsive focus",
-  "url": "http://127.0.0.1:8796/?lang=en#warnings",
+  "scope": "Deferred dashboard reference assets and imagery loading, unavailable and recovery states",
+  "url": "http://127.0.0.1:8978/",
   "widths": [
     320,
     390,
+    768,
     1024,
     1440
   ],
@@ -21,27 +22,29 @@
     {
       "status": "closed",
       "id": "DQ-01",
-      "note": "Partial warnings keep readable headlines and completeness notice. A rate-limited warning updates while weather is pending. Expiry removes the headline."
+      "note": "Malformed date and tile arrays report unavailable, clear the HUD and allow successful retry."
     },
     {
       "status": "closed",
       "id": "AX-10",
-      "note": "Warnings direct links show the bulletin. Escape after resizing returns focus to the visible Menu summary. Selecting a map action closes the narrow menu."
+      "note": "Closing Transit before a route resolves leaves the next dialog and map selection alone."
     },
     {
-      "status": "closed",
+      "status": "verified",
       "id": "IF-01",
-      "note": "The actual child map acknowledged one feature on selection and zero on refusal. An identical refresh did not reframe the map."
+      "note": "The real iframe remains present while reference assets defer until the relevant disclosure or export."
     }
   ],
   "verified": [
-    "Independent Chromium review in both languages at 320, 390, 1024 and 1440 px. No horizontal dialog spill at doubled text sizes."
+    "Independent browser passes for all sixteen lenses at 390 px Indonesian and 1440 px English.",
+    "The nine dialogs passed across the five width and theme cases. Independent checks confirmed on-demand ISPU, civic and transit data and working evidence export."
   ],
   "keptOnPurpose": [
-    "Existing column grid, map position, typography and source-status grouping."
+    "Established map column grid and type scale."
   ],
   "unverified": [
-    "Provider states used synthetic responses. Independent review did not attest to live BMKG or PMTiles coverage."
+    "Imagery fixtures verify source metadata and recovery. Live raster pixels and the full expanded geometry sweep were outside the independent review.",
+    "The inherited wide Warnings dialog remains a compactness follow-up."
   ],
   "tools": {
     "browser": "Chromium through Playwright"

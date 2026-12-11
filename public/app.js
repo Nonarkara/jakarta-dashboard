@@ -1361,6 +1361,8 @@ window.addEventListener("message", function (e) {
 const IMAGERY_LENSES = ['radar', 'cloud', 'water', 'recurring', 'night'];
 let environmentData, rainfallData = null, rainfallRefusalText = null;
 let environmentRequest = 0;
+let environmentRefresh = 0;
+let environmentLoading = true;
 let environmentTileError = false;
 function uiLanguage() { return window.AtlasLanguage?.language() || 'en'; }
 function translateUi(text) { return window.AtlasLanguage?.translate(text) || text; }
@@ -1372,6 +1374,12 @@ function downloadEvidence(filename, data, mime) {
   const link = document.createElement('a'); link.href = url; link.download = filename;
   document.body.appendChild(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function imageryStatusText() {
+  if (environmentLoading) return lensText('Checking the imagery source…', 'Memeriksa sumber citra…');
+  return refusalFor('/api/atlas/environment') || (!environmentData
+    ? lensText('Imagery source unavailable. No observation could be retrieved.', 'Sumber citra tidak tersedia. Pengamatan belum dapat diambil.')
+    : lensText('Selected imagery unavailable. Areas without imagery are unverified.', 'Citra terpilih tidak tersedia. Area tanpa citra belum terverifikasi.'));
 }
 function selectedEnvironmentProduct() {
   const id = document.getElementById('atlas-environment-layer')?.value || 'none';
@@ -1406,7 +1414,7 @@ function renderObservationHud(product) {
 function renderEnvironmentEvidence(product) {
   const evidence = document.getElementById('atlas-environment-evidence'), legend = document.getElementById('atlas-environment-legend');
   if (!evidence || !legend) return;
-  renderObservationHud(product);
+  renderObservationHud(product?.available && product.tiles?.length ? product : null);
   if (!product) { evidence.innerHTML = ''; legend.innerHTML = ''; return; }
   const pairs = [['Source', product.source], ['Tier', product.tier], ['Observation date (UTC)', product.date || 'unknown'], ['Retrieved (WIB)', formatLocal(product.fetchedAt)], ['Resolution', product.resolution], ['Units', product.units], ['Time support', product.timePrecision || 'unknown']];
   if (product.windowDays) pairs.push(['Days in composite', product.windowDays]);
@@ -1460,7 +1468,11 @@ async function applyEnvironmentOverlay() {
     if (mapInstance.getLayer(id)) mapInstance.removeLayer(id);
     if (mapInstance.getSource(id)) mapInstance.removeSource(id);
   }
-  if (!product) { setToggleLabel('atlas-environment-status', 'No environmental overlay selected.'); return; }
+  if (!product) {
+    const selected = document.getElementById('atlas-environment-layer').value;
+    setToggleLabel('atlas-environment-status', selected === 'none' ? 'No environmental overlay selected.' : imageryStatusText());
+    return;
+  }
   if (!product.available || !product.tiles.length) { setToggleLabel('atlas-environment-status', 'Selected product unavailable; no image is being presented as current.'); return; }
   const before = mapInstance.getLayer('jkt-buildings') ? 'jkt-buildings' : undefined;
   mapInstance.addSource('environment-overlay', { type: 'raster', tiles: product.tiles, tileSize: 256, maxzoom: product.maxzoom, attribution: product.source + ' — ' + product.date });
@@ -1480,18 +1492,29 @@ function renderRadarFrames(preserve) {
   select.value = preserve ? selected : String((environmentData?.radar.frames.length || 0) - 1);
 }
 async function refreshEnvironment(force) {
-  if (force) liveCache.delete('/api/atlas/environment');
+  const refresh = ++environmentRefresh;
+  if (force) {
+    liveCache.delete('/api/atlas/environment');
+    environmentLoading = true;
+    if (IMAGERY_LENSES.includes(activeLens)) renderLensEvidence();
+  }
   const data = await fetchLive('/api/atlas/environment', 120);
-  environmentData = data && Array.isArray(data.products) && Array.isArray(data.radar?.frames) ? data : null;
+  if (refresh !== environmentRefresh) return;
+  environmentLoading = false;
+  const strings = value => Array.isArray(value) && value.every(item => typeof item === 'string' && item.trim());
+  const validProduct = product => typeof product?.id === 'string'
+    && typeof product.source === 'string' && typeof product.tier === 'string'
+    && strings(product.tiles) && (product.dates == null || strings(product.dates))
+    && (!product.available || Number.isFinite(Date.parse(product.date)));
+  const validFrame = frame => Number.isFinite(Date.parse(frame?.observedAt)) && strings(frame.tiles);
+  environmentData = Array.isArray(data?.products) && data.products.every(validProduct)
+    && Array.isArray(data.radar?.frames) && data.radar.frames.every(validFrame) ? data : null;
   renderRadarFrames(false);
   const dates = document.getElementById('atlas-satellite-date');
   if (dates) dates.dataset.product = '';
   // A refused request was never measured. It is not an unavailable source, and
   // the status must not tell the reader to reload a request that was refused.
-  const refused = refusalFor('/api/atlas/environment');
-  if (!environmentData) { setToggleLabel('atlas-environment-status', refused || 'Environmental sources unavailable. Reload or refresh to retry.'); }
   await applyEnvironmentOverlay();
-  if (!environmentData) setToggleLabel('atlas-environment-status', refused || 'Environmental sources unavailable. Reload or refresh to retry.');
   if (watchData) renderCityWatch();
 }
 function updateRainfallPoints() {
@@ -2507,12 +2530,12 @@ function renderLensEvidence() {
     const product = selectedEnvironmentProduct();
     if (document.getElementById('atlas-environment-layer').value === 'none') {
       body.textContent = translateUi('No environmental overlay selected.');
+    } else if (environmentLoading) {
+      body.textContent = lensText('Checking the imagery source…', 'Memeriksa sumber citra…');
     } else if (product?.available && product.tiles?.length) {
       body.textContent = product.source + ' · ' + lensText('See the observation time and legend in the map evidence panel.', 'Lihat waktu pengamatan dan legenda di panel bukti peta.');
     } else {
-      body.textContent = refusalFor('/api/atlas/environment') || (environmentData === undefined
-        ? lensText('Checking the imagery source…', 'Memeriksa sumber citra…')
-        : lensText('Selected imagery unavailable. Areas without imagery are unverified.', 'Citra terpilih tidak tersedia. Area tanpa citra belum terverifikasi.'));
+      body.textContent = imageryStatusText();
     }
   }
 }

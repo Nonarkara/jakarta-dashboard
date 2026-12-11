@@ -24,7 +24,7 @@ const dialogs=['weather-detail','mobility','civic','crm','sources','warnings','f
 const workspace=get('workspace');workspace.append(get('observations'),get('alerts-panel'));
 const media={matches:false,addEventListener(_e,fn){this.change=fn;}};
 const document={querySelectorAll:()=>dialogs,querySelector:s=>s==='.city-controls'?get('controls'):s==='.observations'?get('observations'):dialogs.find(d=>d.open),addEventListener(_e,fn){this.click=fn;}};
-const context=vm.createContext({document,$:get,matchMedia:()=>media,location:{hash:''},crmViewerOpened:false});
+const context=vm.createContext({document,$:get,matchMedia:()=>media,location:{hash:''},crmViewerOpened:false,routeRequest:0,routeDetail:null,chosenRoute:null,loadCivic(){},loadTransit(){}});
 const start=js.indexOf('function initDetailDialogs()');const end=js.indexOf('initDetailDialogs();',start);
 vm.runInContext(js.slice(start,end)+'initDetailDialogs();',context);
 for(const id of ['weather-detail','mobility','civic','crm','sources','flood']){

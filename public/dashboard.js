@@ -6,6 +6,7 @@ let crmViewerOpened = false;
 const $ = id => document.getElementById(id);
 let lang = 'id', weatherData=null, airData=null, alertsData=null, quakeData=null, floodData=null, transit=null, civic=null, ispuData=null;
 let exploreAreas=[], exploreAreasState='loading', buildingView=null, requestedBuildingFilter=null;
+let transitLoad=null, routeRequest=0;
 let chosenRoute=null, routeDetail=null, civicData={}, civicLoading=new Set(), selectedOverlay=null, mapReady=false, refreshId=0;
 try {const q=new URLSearchParams(location.search).get('lang');lang=['id','en'].includes(q)?q:(localStorage.getItem('jakarta-dashboard-lang')||localStorage.getItem('jakarta-atlas-language'))==='en'?'en':'id';}catch{} // axiom-audit-ignore honesty -- Optional local preference persistence; current controls and source values remain available with explicit defaults.
 const t=(id,en)=>lang==='id'?id:en;
@@ -181,8 +182,23 @@ function renderQuake(){
  const d=quakeData,q=d?.event;
  $('earthquake').innerHTML=q?'<strong>M '+num(q.magnitude,1)+' · '+num(q.depthKm)+' km</strong>'+sourceRow('BMKG',q.region)+sourceRow(t('Dirasakan (MMI)','Felt (MMI)'),q.felt)+evidence('BMKG',t('kejadian resmi · Indonesia','official event · Indonesia'),q.observedAt,t('Pengamatan','Observed'))+'<p class="note">'+t('Kejadian terakhir di Indonesia; belum tentu dekat Jakarta.','Latest event in Indonesia; may be far from Jakarta.')+'</p>':unavailable('/api/jakarta/earthquake');
 }
+async function loadTransit() {
+ if (transit) return transit;
+ if (transitLoad) return transitLoad;
+ transitLoad = get('/data/jakarta-v1/transit.json?v='+DASHBOARD_BUILD).then(data => {
+  transit = Array.isArray(data?.routes) ? data : null;
+  transitLoad = null;
+  renderTransit();
+  return transit;
+ });
+ renderTransit();
+ return transitLoad;
+}
 function renderTransit(){
- if(!transit){$('route-results').innerHTML=unavailable();return;}
+ if (!transit) {
+  $('route-results').innerHTML = transitLoad ? '<p>'+t('Memuat rute…','Loading routes…')+'</p>' : unavailable();
+  return;
+ }
  $('transit-count').textContent=num(transit.routeCount)+' '+t('rute','routes');
  $('transit-evidence').textContent='PT Transportasi Jakarta · CC BY 4.0 · '+t('diambil','retrieved')+' '+date(transit.retrievedAt)+' · '+t('rentang kalender arsip','archive calendar range')+' '+transit.calendarFrom+'–'+transit.calendarTo;
  const q=$('route-search').value.trim().toLocaleLowerCase(),rows=transit.routes.filter(r=>(r.short+' '+r.name).toLocaleLowerCase().includes(q));
@@ -196,8 +212,9 @@ function renderRouteDetail(){
 }
 async function selectRoute(id){
  const r=transit?.routes.find(r=>r.id===id);if(!r)return;
+ const request=++routeRequest;
  chosenRoute=id;routeDetail=null;$('route-detail').innerHTML='<p>'+t('Memuat rute…','Loading route…')+'</p>';
- const data=await get(r.detail+'?v='+DASHBOARD_BUILD);if(chosenRoute!==id)return;
+ const data=await get(r.detail+'?v='+DASHBOARD_BUILD);if(request!==routeRequest || !$('mobility-dialog').open)return;
  if(!data?.geometry){$('route-detail').innerHTML=unavailable();return;}
  routeDetail=data;renderTransit();showOverlay(data.geometry,'TransJakarta '+r.short+' · '+r.name+' · '+t('jalur terjadwal','scheduled alignment'));
 }
@@ -467,7 +484,18 @@ $('clear-overlay').addEventListener('click',()=>{clearOverlay(t('Lapisan pilihan
 window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==$('city-map').contentWindow)return;const d=e.data;if(d?.type==='jakarta-atlas'&&d.event==='ready'||d?.type==='atlas:ready'){mapReady=true;$('map-status').textContent=t('Atlas siap','Atlas ready');send({type:'atlas:setLanguage',language:lang});send({type:'atlas:setTheme',theme:document.documentElement.dataset.theme});pendingMapMessages.splice(0).forEach(send);reconcileWarningOverlay(activeWarnings(alertsData,Date.now()));if(selectedOverlay)send({type:'atlas:dashboardOverlay',data:selectedOverlay.data});if(requestedBuildingFilter)send({type:'atlas:setBuildingFilter',filter:requestedBuildingFilter});}});
 window.addEventListener('message',e=>{const d=e.data;if(e.origin===location.origin&&e.source===$('city-map').contentWindow&&d?.type==='jakarta-atlas'&&d.event==='language'&&['id','en'].includes(d.language)&&d.language!==lang)changeLanguage(d.language);});
 window.addEventListener('atlas:theme',e=>send({type:'atlas:setTheme',theme:e.detail}));
-$('export').addEventListener('click',()=>{const now=Date.now(), active=activeWarnings(alertsData,now);reconcileWarningOverlay(active);const blob=new Blob([JSON.stringify({build:DASHBOARD_BUILD,exportedAt:new Date().toISOString(),weather:weatherData,air:airData,alerts:alertsData,warningStatus:{state:warningState(alertsData,now),activeCount:active.length|| (warningState(alertsData,now)==='ok'?0:null)},earthquake:quakeData,floodReports:floodData,transit:transit?{...transit,routes:undefined}:null,selectedRoute:routeDetail,civic,selectedOverlay,buildingView,officialCityData:window.officialCityEvidence||null,floodDesk:window.floodDeskEvidence||null,crm:{sourceUrl:'https://crm.jakarta.go.id/data-bulanan',viewerUrl:CRM_MONTHLY_URL,tier:'publisher-hosted-report',dataImported:false}},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='jakarta-evidence-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+$('export').addEventListener('click',async()=>{
+ const button=$('export');
+ button.disabled=true;
+ try {
+  await Promise.all([
+   loadTransit(),
+   civic ? Promise.resolve() : get('/data/jakarta-v1/civic.json?v='+DASHBOARD_BUILD).then(data=>{civic=data;}),
+  ]);
+ } finally {
+  button.disabled=false;
+ }
+ const now=Date.now(), active=activeWarnings(alertsData,now);reconcileWarningOverlay(active);const blob=new Blob([JSON.stringify({build:DASHBOARD_BUILD,exportedAt:new Date().toISOString(),weather:weatherData,air:airData,alerts:alertsData,warningStatus:{state:warningState(alertsData,now),activeCount:active.length|| (warningState(alertsData,now)==='ok'?0:null)},earthquake:quakeData,floodReports:floodData,transit:transit?{...transit,routes:undefined}:null,selectedRoute:routeDetail,civic,selectedOverlay,buildingView,officialCityData:window.officialCityEvidence||null,floodDesk:window.floodDeskEvidence||null,crm:{sourceUrl:'https://crm.jakarta.go.id/data-bulanan',viewerUrl:CRM_MONTHLY_URL,tier:'publisher-hosted-report',dataImported:false}},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='jakarta-evidence-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 
 // Jakarta Satu's separate search/filter/legend jobs, adapted to a bounded popup.
 function renderExplorePlaces(){
@@ -512,6 +540,13 @@ function initDetailDialogs() {
  const returnFocus = new WeakMap();
  document.querySelectorAll('.dashboard-modal').forEach(dialog=>{
   dialog.addEventListener('close',()=>{
+   if (dialog.id === 'mobility-dialog') {
+    routeRequest++;
+    if (!routeDetail && chosenRoute) {
+     chosenRoute = null;
+     renderTransit();
+    }
+   }
    if(dialog.id==='crm-dialog' && !$('crm-viewer-shell').hidden) $('crm-close').click();
    dockPanels();
    const opener = returnFocus.get(dialog);
@@ -541,6 +576,8 @@ function initDetailDialogs() {
   if (dialog.id === 'warnings-dialog') warningBody.append(warnings);
   dialog.showModal();
   if (dialog.id === 'explore-dialog') send({type:'atlas:requestBuildingView'});
+  if (dialog.id === 'civic-dialog') void loadCivic();
+  if (dialog.id === 'mobility-dialog') void loadTransit();
  }
  const phone=matchMedia('(max-width:1199px)');
  const observations=document.querySelector('.observations');
@@ -561,7 +598,19 @@ function initDetailDialogs() {
 }
 initDetailDialogs();
 applyLanguage();refresh();setInterval(()=>{if(!document.hidden)void refresh();},5*60000);
-get('/data/jakarta-v1/transit.json?v='+DASHBOARD_BUILD).then(d=>{transit=d;renderTransit();});get('/data/jakarta-v1/civic.json?v='+DASHBOARD_BUILD).then(d=>{civic=d;});get('/data/jakarta-v1/ispu-reference.json?v='+DASHBOARD_BUILD).then(d=>{ispuData=d;renderIspu();});loadCivic();
+const ispuReference = $('ispu-summary').closest('details');
+let ispuLoad = null;
+function loadIspuReference() {
+ if (!ispuReference.open || ispuData || ispuLoad) return;
+ $('ispu-summary').textContent=t('Memuat referensi…','Loading reference…');
+ ispuLoad = get('/data/jakarta-v1/ispu-reference.json?v='+DASHBOARD_BUILD).then(data=>{
+  ispuData=data;
+  ispuLoad=null;
+  renderIspu();
+ });
+}
+ispuReference.addEventListener('toggle',loadIspuReference);
+loadIspuReference();
 
 // Phone navigation uses one masthead row; native details keeps keyboard focus.
 {

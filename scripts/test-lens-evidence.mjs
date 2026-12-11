@@ -66,6 +66,11 @@ assert.match(floor[1], /cursor:\s*pointer/,
 // section is not on screen, so it is not measured, so it is not ruled on.
 const audit = readFileSync(new URL('../scripts/geometry-audit.mjs', import.meta.url), 'utf8');
 const swept = /const LENSES = \[([^\]]*)\]/.exec(audit);
+const atlasLensMarkup=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const declaredLensIds=[...atlasLensMarkup.matchAll(/<button data-lens="([^"]+)"/g)].map(match=>match[1]).sort();
+const auditedLensIds=[...(swept?.[1]||'').matchAll(/'([^']+)'/g)].map(match=>match[1]).sort();
+assert.deepEqual(auditedLensIds,declaredLensIds,'geometry audit reaches every declared lens');
+
 assert.ok(swept, 'the geometry audit names the lenses it sweeps');
 for (const lens of ['city', 'waterways', 'traffic', 'exposure', 'green', 'arrival', 'confidence', 'air', 'rain', 'haze', 'coverage']) {
   assert.ok(swept[1].includes(`'${lens}'`), `the geometry audit sweeps the ${lens} lens`);

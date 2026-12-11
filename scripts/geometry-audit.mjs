@@ -42,24 +42,26 @@ const chromium = await loadChromium();
 
 // 390 and 375 are the common iPhones, 360 the most common Android, 320 the
 // smallest anyone still carries; 1440 is the desktop the chrome was drawn at.
-const VIEWPORTS = [[390, 844], [375, 667], [360, 640], [320, 568], [1440, 900]];
+const VIEWPORTS = [[320, 568], [360, 640], [375, 667], [390, 844], [768, 900], [1024, 900], [1440, 900]];
+const LANGUAGES = ['id', 'en'];
 // Every lens is swept, not a selection of them. The traffic lens carries 41
 // panel controls and the flood-monitoring lens opens its panel too; both were
 // missing from this list, so the MSH rules below were never applied to the
 // lens with the most controls in it.
-const LENSES = ['city', 'air', 'rain', 'haze', 'green', 'waterways', 'exposure', 'arrival', 'confidence', 'traffic', 'coverage'];
+const LENSES = ['city', 'air', 'rain', 'haze', 'green', 'waterways', 'exposure', 'arrival', 'confidence', 'traffic', 'coverage', 'radar', 'cloud', 'water', 'night', 'recurring'];
+const IMAGERY = new Set(['radar', 'cloud', 'water', 'night', 'recurring']);
 const FLOWS = { air: 'wind10', rain: 'syn850', haze: 'haze850' };
 const failures = [], unverified = [];
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXEC || findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
-for (const [W, H] of VIEWPORTS) {
+for (const [W, H, lang] of VIEWPORTS.flatMap(size => LANGUAGES.map(language => [...size, language]))) {
   const phone = W <= 700;
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: phone, isMobile: phone, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   for (const lens of LENSES) {
-    const tag = `${W}x${H} ${lens}`;
+    const tag = `${W}x${H} ${lang} ${lens}`;
     const arrival = [];
-    await page.goto(`${url}/atlas?lens=${lens}&lang=en`, { waitUntil: 'load', timeout: 60000 });
+    await page.goto(`${url}/atlas?lens=${lens}&lang=${lang}`, { waitUntil: 'load', timeout: 60000 });
     // What the reader gets from the link. The app opens the evidence for the
     // lenses whose product is a number, so the water lens must arrive with its
     // panel already open on a desktop screen. It used to arrive folded shut —
@@ -70,14 +72,14 @@ for (const [W, H] of VIEWPORTS) {
     // the line below measures that state and no other.
     // Every lens but city carries its product in that panel, so all of them
     // are held to it, not only the one that was caught.
-    if (lens !== 'city' && !phone) {
+    if (lens !== 'city' && !IMAGERY.has(lens) && !phone) {
       const arrived = await page.waitForFunction(() => document.querySelector('#atlas-lens-evidence')?.open === true, null, { timeout: 25000 }).then(() => true, () => false);
       if (!arrived) arrival.push('the deep link landed with its evidence folded shut');
     }
     await page.evaluate(() => { const d = document.querySelector('#atlas-lens-evidence'); if (d && !d.open) d.querySelector('summary')?.click(); });
     // A panel that never filled proves nothing. Wait for it, and for the flow.
     // The city lens is a sentence; the others carry data and are much longer.
-    const filled = await page.waitForFunction(min => (document.querySelector('#atlas-lens-body')?.innerText || '').length > min, lens === 'city' ? 40 : 160, { timeout: 25000 }).then(() => true, () => false);
+    const filled = await page.waitForFunction(min => (document.querySelector('#atlas-lens-body')?.innerText || '').length > min, lens === 'city' || IMAGERY.has(lens) ? 40 : 160, { timeout: 25000 }).then(() => true, () => false);
     // A character count is not a finished panel. The traffic panel fills in
     // stages — the camera catalogue, then the toll catalogue — and a
     // threshold measures it at its first paragraph, which is why a lens with
@@ -86,9 +88,12 @@ for (const [W, H] of VIEWPORTS) {
     const settled = await page.evaluate(panelReadiness,{expand:false});
     const flow = FLOWS[lens];
     const flowing = !flow || await page.waitForFunction(f => document.querySelector('.flow-canvas')?.dataset.flow === f, flow, { timeout: 25000 }).then(() => true, () => false);
-    // Photograph the map, not the loading card (it covers the desktop view for several seconds).
-    await page.waitForFunction(() => !document.body.innerText.includes('atlas loading'), null, { timeout: 20000 }).catch(() => {});
-    await page.waitForTimeout(1200);
+    const mapReady = await page.waitForFunction(() => {
+      const canvas = document.querySelector('#map canvas');
+      return canvas?.checkVisibility() && canvas.width > 0
+        && document.querySelector('#atlas-map-loading')?.checkVisibility() === false;
+    }, null, { timeout: 20000 }).then(() => true, () => false);
+    if (!mapReady) unverified.push(`${tag}: the atlas canvas did not finish loading`);
     // Waterways is audited with the polder budget open: that is where the panel widens
     // and where the answer used to sit two screens down on a small phone.
     let budget = lens !== 'waterways';
@@ -185,9 +190,9 @@ for (const [W, H] of VIEWPORTS) {
     }, { phone });
     const found = [...r.wide.map(x => `sideways overflow: ${x}`), ...r.overlap.map(x => `overlap: ${x}`), ...r.edges.map(x => `edges do not meet on one row: ${x}`), ...r.big.map(x => `MSH, box bigger than its content: ${x}`), ...opened.big.map(x => `MSH, box bigger than its content (behind a disclosure): ${x}`), ...[...new Set(r.small)].slice(0, 8).map(x => `touch target under 44px: ${x}`), ...[...new Set(opened.small)].slice(0, 8).map(x => `touch target under 44px (behind a disclosure): ${x}`), ...arrival.map(x => `first screen: ${x}`)];
     for (const f of found) { failures.push(`${tag}: ${f}`); console.log(`  FAIL ${tag}: ${f}`); }
-    await page.screenshot({ path: join(outDir, `${W}x${H}-${lens}.png`) });
+    await page.screenshot({ path: join(outDir, `${W}x${H}-${lang}-${lens}.png`) });
   }
-  console.log(`  ${W}x${H} done`);
+  console.log(`  ${W}x${H} ${lang} done`);
   await ctx.close();
 }
 await browser.close();
@@ -195,4 +200,4 @@ await browser.close();
 for (const u of unverified) console.log(`  UNVERIFIED ${u}`);
 if (failures.length) { console.log(`\nGEOMETRY AUDIT FAILED: ${failures.length} problem${failures.length === 1 ? '' : 's'} on ${url}`); process.exit(1); }
 if (unverified.length) { console.log(`\nGEOMETRY AUDIT UNVERIFIED: ${unverified.length} panel${unverified.length === 1 ? '' : 's'} had no data, so nothing was proved`); process.exit(2); }
-console.log(`\nGEOMETRY AUDIT PASS: ${url} · ${VIEWPORTS.length} viewports x ${LENSES.length} lenses, no overlap, no sideways overflow, touch targets held`);
+console.log(`\nGEOMETRY AUDIT PASS: ${url} · ${VIEWPORTS.length} viewports x ${LANGUAGES.length} languages x ${LENSES.length} lenses, no overlap, no sideways overflow, touch targets held`);
