@@ -36,7 +36,7 @@ unless `RELEASE_GATE=1` — and only this script sets it.
 ## What happens, in order
 
 1. **The gate.** `bash scripts/gate-local.sh` — the same script CI runs, so a
-   gate cannot live in one and not the other. Ten steps: secret scan, `npm ci`,
+   gate cannot live in one and not the other. Twelve steps: secret scan, `npm ci`,
    typecheck, `verify`, the whole test suite, the spatial gate **and its
    falsifier**, the chrome census **and its falsifier**, the slop checker
    (S0 only) **and its fixture falsifier**.
@@ -55,7 +55,7 @@ unless `RELEASE_GATE=1` — and only this script sets it.
    the canonical hostname and then the custom domain.
 8. **Smokes.** `smoke`, `smoke-official-networks`, `smoke-water-context`,
    `smoke:api`, `smoke-haze`, `smoke:dashboard`.
-9. **The rendered audit.** 146 checks against the live page. It is the only gate
+9. **The rendered audit.** Browser checks against the live page. It is the only gate
    that can see a control which renders correctly and swallows its own clicks.
    An explicit browser-process or connection loss allows one retry. Product
    assertion failures stop the release immediately.
@@ -64,8 +64,7 @@ unless `RELEASE_GATE=1` — and only this script sets it.
     it. A record naming an older build is a receipt for a page that is not
     there, so a failed capture fails the release loudly and prints both builds.
 
-Expect roughly 90 minutes. The census and the slop checker actually run now,
-which is why it is no longer the 9-minute CI it used to be.
+The elapsed time depends on browser startup, the viewport sweep and upstream response times.
 
 ## When it fails
 
