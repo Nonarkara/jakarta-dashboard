@@ -935,6 +935,7 @@ body.atlas-workbench .atlas-page-tools > .atlas-embedded-drawer > summary { min-
    top and bottom edges meet. */
 body.atlas-workbench .atlas-page-tools { align-items:stretch; }
 @media (max-width: 380px) {
+  body.atlas-workbench[data-lens="air"] .atlas-lens-popup { max-height:calc(100svh - 272px); }
   body.atlas-workbench .atlas-page-tools { gap:3px; }
   body.atlas-workbench .atlas-page-tools > .atlas-watch .atlas-watch-shell > summary,
   body.atlas-workbench .atlas-page-tools > .atlas-embedded-drawer > summary,
@@ -1060,7 +1061,10 @@ body.atlas-workbench .atlas-lens-popup:has(details[open] > .polder-budget) { wid
 @media (max-width: 340px) {
   body.atlas-workbench .atlas-lens-popup:has(details[open] > .polder-budget) { top:calc(var(--atlas-header-row) + var(--atlas-lenses-row) + 90px); max-height:calc(100svh - 242px); }
   #atlas-lens-body .polder-budget > p:first-child { display:none; }
-  body.atlas-workbench[data-lens="air"] .atlas-lens-popup { max-height:calc(100svh - 272px); }
+  /* The Indonesian Quick jump summary can wrap onto a second row. */
+  body.atlas-workbench[data-lens="air"] .wind-chip { bottom:80px; }
+  body.atlas-workbench[data-lens="air"] .wind-compass { bottom:112px; }
+  body.atlas-workbench[data-lens="air"] .atlas-lens-popup { max-height:calc(100svh - 288px); }
 }
 /* The budget's action buttons carried a lone right-edge hairline, so "Locate
    boundary | Refresh rain |" read as a rule-separated list. They are chips like

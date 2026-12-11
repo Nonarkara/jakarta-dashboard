@@ -20,6 +20,7 @@ import {auditDashboardJourney} from './dashboard-journey-audit.mjs';
 import {auditDashboardChrome} from './dashboard-chrome-audit.mjs';
 import {auditAtlasTextReflow} from './atlas-text-reflow-audit.mjs';
 import {auditCensusReadiness} from './census-readiness-browser.mjs';
+import {auditWindClearance} from './wind-clearance-audit.mjs';
 import {auditImageryStates} from './imagery-state-audit.mjs';
 import {auditWarnings} from './warning-browser-audit.mjs';
 import {auditStatusClock} from './status-clock-browser-audit.mjs';
@@ -589,6 +590,8 @@ for(const width of [1440,390]){
 
 await auditRefusalSessions(browser,BASE);
 record('refusal sessions','Research/haze recovery and independent feeds',true,'actual controllers, current synthetic fixtures, EN/ID and no page errors');
+await auditWindClearance(browser,BASE);
+record('air lens at 320px','wind status clears wrapped Quick jump',true,'rendered geometry and original offsets');
 await auditImageryStates(browser,BASE);
 record('imagery states','all five imagery lenses report selected evidence',true,'two languages, controlled provider responses and recovery');
 await auditWarnings(browser,BASE);
