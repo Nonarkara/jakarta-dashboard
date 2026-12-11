@@ -36,7 +36,7 @@ export function createWaterContext(map,{text:t,get,isCurrent,buildTag}){
    if (d?.contract === 'coastal-v1' && d.stale === true && Number.isFinite(Date.parse(d.validTo))) {
     parent.replaceChildren();
     note(parent,'The BMKG coastal forecast is stale.','Prakiraan pesisir BMKG kedaluwarsa.');
-    parent.append(el('p',t('Published validity ended ','Masa berlaku yang diterbitkan berakhir ')+time(d.validTo)));
+    parent.append(el('p',t('Published valid until ','Masa berlaku terbitan hingga ')+time(d.validTo)));
     retry(parent,()=>coastal(parent));
     return;
    }
