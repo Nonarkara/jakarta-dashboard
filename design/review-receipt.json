@@ -1,5 +1,5 @@
 {
-  "uiFingerprint": "ab6ca814da9ce5bb2c3eebf7aab3562ea8daa1d6a6811ded6b94f503a0d3916a",
+  "uiFingerprint": "5cb395b5e1f5fc12e86aa8a48b6652ff5797c86d2c8f7fcf0890d0254ebab1b7",
   "auditor": "Codex Astra",
   "reviewer": "Codex Astra",
   "builder": "Codex Sol",
@@ -56,6 +56,7 @@
     }
   ],
   "verified": [
+    "At 607c91f the only public change since the reviewed 4456899 was the English and Indonesian label for the published end of validity. The timestamp can still lie ahead when the issue is stale. The water context fixture passed.",
     "On mobile Chrome with touch and a controlled wind response, the evidence label grew from 12 to 24 px. At 320 × 568 and 390 × 844 in both languages, tapping evidence exposed the scrollable compass and WIB reading. Tapping Quick jump closed evidence, and a second tap closed Quick jump. The scale remained legible below it. The map canvas matched the viewport width.",
     "At 1024 × 820 the compass returned to the map. At 390 × 844 with normal text restored, the active lens remained visible and the label returned to 12 px.",
     "Provider fixtures at 390 px Indonesian and 1440 px English verified malformed CAMS recovery with independent wind, a coastal refusal with a 47-second window, a stale edition without readings and retry to zero tide with unknown wave height.",
