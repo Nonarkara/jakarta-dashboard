@@ -33,7 +33,19 @@ function send(message){
  }
  $('city-map').contentWindow?.postMessage(message,location.origin);
 }
-function showOverlay(data,label){document.querySelector('dialog[open]')?.close();selectedOverlay={data,label};$('selection-status').hidden=false;$('selection-status').textContent=label;send({type:'atlas:dashboardOverlay',data});}
+function showOverlay(data, label, warningKey = null) {
+ document.querySelector('dialog[open]')?.close();
+ selectedOverlay = warningKey ? { data, label, warningKey } : { data, label };
+ $('selection-status').hidden = false;
+ $('selection-status').textContent = label;
+ send({ type: 'atlas:dashboardOverlay', data });
+}
+function clearOverlay(label) {
+ selectedOverlay = null;
+ $('selection-status').hidden = false;
+ $('selection-status').textContent = label;
+ send({ type: 'atlas:dashboardOverlay', data: { type: 'FeatureCollection', features: [] } });
+}
 // A refused request (HTTP 429) is not a broken source and not an empty one.
 // The dashboard is a classic script, so the shared reader arrives as a module —
 // the same file the atlas lenses import, so there is one rule for both pages.
@@ -52,9 +64,11 @@ async function get(path){
  try{
   mod=await loadRefusalModule().catch(()=>null);
   const r=await fetch(path,{signal:AbortSignal.timeout(25000)});
-  const d=mod?await mod.readJson(r):await fallbackRead(r);
-  if(d===null||d===undefined)return null;
+  const d = key === alertsUrl() && r.status === 503 ? await r.json()
+   : mod ? await mod.readJson(r) : await fallbackRead(r);
   if(feedRequestIds.get(key)===token)feedRefusals.delete(key);
+  if (key === alertsUrl() && r.status === 503 && !['partial', 'stale', 'unavailable'].includes(d?.state)) return null;
+  if(d===null||d===undefined)return null;
   return d;
  }catch(e){
   // A refused request is remembered with its retry window, so the panel that
@@ -117,11 +131,45 @@ function renderIspu(){
 // full text stays in the page (and is read in full by screen readers); four
 // lines show until the reader asks for the rest.
 function warningText(a){const d=String(a.description||'');if(!d.trim())return '';return '<p class="warning-text">'+esc(d)+'</p>'+(d.length>240?'<button type="button" class="warning-more" aria-expanded="false">'+t('Baca lengkap','Read in full')+'</button>':'');}
-function renderAlerts(){
- const d=alertsData;
- if(!d){$('alerts').innerHTML=unavailable(alertsUrl());return;}
- const active=activeWarnings(d,Date.now());
- $('alerts').innerHTML=(!d.available?(d.missing>0&&d.alerts?.length?'<p class="meta">'+t(d.missing+' rincian peringatan BMKG tidak terbaca; yang terbaca ditampilkan.',d.missing+' BMKG warning detail(s) could not be read; the ones read are shown.')+'</p>':unavailable(alertsUrl())):'')+(active.length?active.map(a=>'<article class="warning"><h3>'+esc(a.headline)+'</h3>'+warningText(a)+(String(a.instruction||'').trim()?'<p>'+esc(a.instruction)+'</p>':'')+'<p class="meta">'+esc([a.severity,a.urgency,a.certainty].filter(Boolean).map(v=>window.CivicLanguage.alert(v,lang)).join(' · '))+'<br>'+t('Berakhir','Expires')+': '+esc(date(a.expires))+'</p>'+(safeHref(a.sourceUrl)?'<a href="'+esc(safeHref(a.sourceUrl))+'" target="_blank" rel="noopener">BMKG CAP ↗</a>':'')+'<button class="alert-map" data-alert="'+esc(a.id)+'">'+t('Lihat wilayah','Show affected area')+'</button></article>').join(''):d.available?'<p>'+t('Tidak ada peringatan aktif yang dikembalikan untuk DKI, Jawa Barat dan Banten.','No active warnings returned for DKI, West Java and Banten.')+'</p>':'')+evidence('BMKG',t('buletin resmi','official bulletin'),d.publishedAt,t('Buletin','Bulletin'))+'<a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener">'+t('Periksa BMKG ↗','Check BMKG ↗')+'</a>';
+function warningStatusText(state, data) {
+ if (state === 'loading') return t('Memeriksa peringatan BMKG…','Checking BMKG warnings…');
+ if (state === 'stale') return t('Buletin BMKG melewati batas usia 3 jam.','BMKG bulletin is past its 3-hour freshness limit.');
+ if (state === 'partial') {
+  const missing = Number.isInteger(data?.missing) && data.missing > 0 ? data.missing : 0;
+  const omitted = Number.isInteger(data?.omitted) && data.omitted > 0 ? data.omitted : 0;
+  return [
+   t('Buletin BMKG belum lengkap.','BMKG bulletin is incomplete.'),
+   missing ? t(num(missing)+' rincian tidak terbaca.',num(missing)+(missing===1?' detail unreadable.':' details unreadable.')) : '',
+   omitted ? t(num(omitted)+' rincian belum diperiksa.',num(omitted)+(omitted===1?' detail unchecked.':' details unchecked.')) : '',
+  ].filter(Boolean).join(' ');
+ }
+ if (state === 'ok') return t('Tidak ada peringatan aktif yang dikembalikan untuk DKI, Jawa Barat dan Banten.','No active warnings returned for DKI, West Java and Banten.');
+ return null;
+}
+function renderAlerts() {
+ const d = alertsData;
+ const now = Date.now();
+ const state = warningState(d, now);
+ const active = activeWarnings(d, now);
+ const status = warningStatusText(state, d);
+ const note = state === 'ok' && active.length ? '' : status ? '<p class="note">'+esc(status)+'</p>' : unavailable(alertsUrl());
+ const cards = active.map(a => {
+  const severity = [a.severity, a.urgency, a.certainty].filter(Boolean).map(value => window.CivicLanguage.alert(value, lang)).join(' · ');
+  const mapping = hasWarningGeometry(a)
+   ? '<button class="alert-map" data-alert="'+esc(warningKeyFor(a))+'">'+t('Lihat wilayah','Show affected area')+'</button>'
+   : '<p class="note">'+t('Peta wilayah tidak tersedia.','Affected area map unavailable.')+'</p>';
+  return '<article class="warning"><h3>'+esc(a.headline)+'</h3>'+warningText(a)
+   +(String(a.instruction||'').trim()?'<p>'+esc(a.instruction)+'</p>':'')
+   +'<p class="meta">'+esc(severity)+'<br>'+t('Berakhir','Expires')+': '+esc(date(a.expires))+'</p>'
+   +(safeHref(a.sourceUrl)?'<a href="'+esc(safeHref(a.sourceUrl))+'" target="_blank" rel="noopener">BMKG CAP ↗</a>':'')+mapping+'</article>';
+ }).join('');
+ const stamp = d?.publishedAt ? evidence('BMKG', t('buletin resmi','official bulletin'), d.publishedAt, t('Buletin','Bulletin')) : '';
+ const html = note+cards+stamp+'<a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener">'+t('Periksa BMKG ↗','Check BMKG ↗')+'</a>';
+ if ($('alerts').dataset.rendered !== html) {
+  $('alerts').innerHTML = html;
+  $('alerts').dataset.rendered = html;
+ }
+ reconcileWarningOverlay(active);
 }
 function renderFlood(){
  const d=floodData;
@@ -223,9 +271,7 @@ const SOURCE_RULES = {
   // always used before it calls a model sample stale.
   air: { maxAgeMs: 3 * 3600000, limit: ['batas 3 jam', '3-hour limit'] },
   flood: { maxAgeMs: 3600000, limit: ['jendela 1 jam', '1-hour window'] },
-  // A warning stays current for half a day: the same twelve hours the
-  // alerts panel has always used before it drops one.
-  alerts: { maxAgeMs: 12 * 3600000, limit: ['batas 12 jam', '12-hour limit'] },
+  alerts: { maxAgeMs: 3 * 3600000, warningMaxAgeMs: 12 * 3600000, limit: ['batas buletin 3 jam', '3-hour bulletin limit'] },
 };
 // Forecast points are discrete publisher values: show the next published time,
 // never invent a validity interval between samples.
@@ -235,7 +281,40 @@ const weatherPoints=d=>Array.isArray(d?.points)?d.points.flatMap(p=>{
 }):[];
 const hasFloodReports=d=>d?.available===true&&Number.isInteger(d.reportCount)&&d.reportCount>=0&&Number.isFinite(Date.parse(d.fetchedAt));
 const nextWeatherPoint=(p,now)=>p?.available===true?(p.forecast||[]).filter(f=>Number.isFinite(Date.parse(f.validAt))&&Date.parse(f.validAt)>=now).sort((a,b)=>Date.parse(a.validAt)-Date.parse(b.validAt))[0]||null:null;
-const activeWarnings=(d,now)=>(d?.available===true&&Array.isArray(d.alerts)?d.alerts:[]).filter(a=>!stale(a.sent,SOURCE_RULES.alerts.maxAgeMs,now)&&Date.parse(a.expires)>now);
+function warningState(data, now) {
+ if (feedRefusals.has('/api/jakarta/alerts')) return 'refused';
+ if (!data) return sourceChecking ? 'loading' : 'none';
+ if (data.state === 'stale') return 'stale';
+ if (!Array.isArray(data.alerts) || !Number.isFinite(Date.parse(data.publishedAt))) return 'unavailable';
+ if (stale(data.publishedAt, SOURCE_RULES.alerts.maxAgeMs, now)) return 'stale';
+ if (data.state === 'partial' || data.available === false && (data.missing > 0 || data.omitted > 0)) return 'partial';
+ return data.available === true ? 'ok' : 'unavailable';
+}
+function activeWarnings(data, now) {
+ const state = warningState(data, now);
+ if (state !== 'ok' && state !== 'partial') return [];
+ return data.alerts.filter(a => a && typeof a.headline === 'string' && a.headline.trim()
+  && !stale(a.sent, SOURCE_RULES.alerts.warningMaxAgeMs, now)
+  && Date.parse(a.effective || a.sent) <= now && Date.parse(a.expires) > now);
+}
+function hasWarningGeometry(warning) {
+ const collection = warning?.geometry;
+ return collection?.type === 'FeatureCollection' && Array.isArray(collection.features) && collection.features.length > 0;
+}
+const warningKeyFor = warning => JSON.stringify([warning.id, warning.sent, warning.effective, warning.expires, warning.infoIndex ?? 0]);
+function reconcileWarningOverlay(active) {
+ if (!selectedOverlay?.warningKey) return;
+ const warning = active.find(a => hasWarningGeometry(a) && warningKeyFor(a) === selectedOverlay.warningKey);
+ if (!warning) {
+  clearOverlay(t('Lapisan peringatan sudah tidak aktif.','Warning overlay is no longer active.'));
+ } else {
+  const geometryChanged = JSON.stringify(warning.geometry) !== JSON.stringify(selectedOverlay.data);
+  selectedOverlay.data = warning.geometry;
+  selectedOverlay.label = 'BMKG · '+warning.headline;
+  $('selection-status').textContent = selectedOverlay.label;
+  if (geometryChanged) send({ type: 'atlas:dashboardOverlay', data: warning.geometry });
+ }
+}
 const airSamples=d=>Array.isArray(d)?d.filter(p=>Number.isFinite(p?.aqi)&&p.aqi>=0&&Number.isFinite(Date.parse(p.observedAt))):[];
 const airVerdict=(d,now)=>{const rows=airSamples(d),old=rows.filter(p=>stale(p.observedAt,SOURCE_RULES.air.maxAgeMs,now)).length;return old===0?'fresh':old===rows.length?'stale':'mixed';};
 const sourceAge=(stamp,now)=>stamp&&Number.isFinite(Date.parse(stamp))?now-Date.parse(stamp):null;
@@ -252,7 +331,7 @@ const SOURCE_DESCRIPTORS=[
    stamp:d=>airSamples(d).map(p=>p.observedAt).sort((a,b)=>Date.parse(a)-Date.parse(b))[0]||null,
    verdict:airVerdict,rule:'air'},
   {id:'alerts',endpoint:'/api/jakarta/alerts',name:['BMKG peringatan','BMKG warnings'],tier:['buletin resmi','official bulletin'],label:['Buletin','Bulletin'],
-   read:()=>alertsData,hasData:d=>d?.available===true&&Array.isArray(d.alerts),
+   read:()=>alertsData,hasData:d=>Array.isArray(d?.alerts)&&Number.isFinite(Date.parse(d.publishedAt)),
    stamp:d=>d.publishedAt||null,
    verdict:(d,now)=>stale(d.publishedAt,SOURCE_RULES.alerts.maxAgeMs,now)?'stale':'fresh',rule:'alerts'},
   {id:'quake',endpoint:'/api/jakarta/earthquake',name:['BMKG gempa','BMKG earthquakes'],tier:['kejadian resmi','official event'],label:['Pengamatan','Observed'],
@@ -265,20 +344,24 @@ const SOURCE_DESCRIPTORS=[
 function sourceStatusRows(now){
  return SOURCE_DESCRIPTORS.map(descriptor=>{
   const data=descriptor.read(),refused=feedRefusals.has(descriptor.endpoint);
-  const state=refused?'refused':descriptor.hasData(data)?'ok':sourceChecking?'loading':data?'unavailable':'none';
-  const stamp=state==='ok'?descriptor.stamp(data,now):null;
-  return {id:descriptor.id,name:descriptor.name,tier:descriptor.tier,label:descriptor.label,scope:descriptor.scope||null,endpoint:descriptor.endpoint,state,stamp,age:sourceAge(stamp,now),verdict:state==='ok'?descriptor.verdict(data,now):null,rule:descriptor.rule||null,retry:refused?feedRefusals.get(descriptor.endpoint):null};
+  const state = descriptor.id === 'alerts' ? warningState(data, now)
+   : refused ? 'refused' : descriptor.hasData(data) ? 'ok' : sourceChecking ? 'loading' : data ? 'unavailable' : 'none';
+  const stamp = ['ok', 'partial', 'stale'].includes(state) ? descriptor.stamp(data, now) : null;
+  const verdict = state === 'stale' ? 'stale' : state === 'ok' ? descriptor.verdict(data,now) : null;
+  return {id:descriptor.id,name:descriptor.name,tier:descriptor.tier,label:descriptor.label,scope:descriptor.scope||null,endpoint:descriptor.endpoint,state,stamp,age:sourceAge(stamp,now),verdict,rule:descriptor.rule||null,retry:refused?feedRefusals.get(descriptor.endpoint):null};
  });
 }
 let sourceAnnouncement=null;
 function renderSourceStatus(){
   const now=Date.now(),rows=sourceStatusRows(now);
   const answered=rows.filter(r=>r.state==='ok').length,refused=rows.filter(r=>r.state==='refused').length,staleCount=rows.filter(r=>r.verdict==='stale'||r.verdict==='mixed'||r.verdict==='expired').length;
+  const partial=rows.filter(r=>r.state==='partial').length;
   const parts=[answered+'/'+rows.length+' '+t('sumber mengembalikan data','sources returned data')];
+  if(partial)parts.push(partial+' '+t('belum lengkap','incomplete'));
   if(refused)parts.push(refused+' '+t('ditolak','refused'));
   if(staleCount)parts.push(staleCount+' '+t('di luar batas','outside their limit'));
-  const summary=(t('Data ','Data ')+answered+'/'+rows.length+(refused?' · '+refused+' '+t('ditolak','refused'):'')+(staleCount?' · '+staleCount+' '+t('di luar batas','outside limit'):''))+(sourceChecking?' · '+t('memperbarui','refreshing'):sourceCheckedAt?' · '+t('diperiksa','checked')+' '+clockTime(sourceCheckedAt):'');
-  const attention=refused>0||staleCount>0||(!sourceChecking&&answered<rows.length);
+  const summary=(t('Data ','Data ')+answered+'/'+rows.length+(partial?' · '+partial+' '+t('belum lengkap','incomplete'):'')+(refused?' · '+refused+' '+t('ditolak','refused'):'')+(staleCount?' · '+staleCount+' '+t('di luar batas','outside limit'):''))+(sourceChecking?' · '+t('memperbarui','refreshing'):sourceCheckedAt?' · '+t('diperiksa','checked')+' '+clockTime(sourceCheckedAt):'');
+  const attention=partial>0||refused>0||staleCount>0||(!sourceChecking&&answered<rows.length);
   $('source-status-line').textContent='Data '+(sourceChecking&&sourceCheckedAt===null?'…':answered)+'/'+rows.length+(attention?' !':'');
   $('source-status').querySelector('summary').setAttribute('aria-label',summary);
   $('source-status').querySelector('summary').title=summary;
@@ -287,7 +370,7 @@ function renderSourceStatus(){
   if(announcement!==sourceAnnouncement){$('source-status-live').textContent=parts.join(' · ');sourceAnnouncement=announcement;}
   $('source-status').classList.toggle('source-status--attention',attention);
   $('source-status-rows').innerHTML=rows.map(r=>{
-    const state=r.state==='ok'?null:r.state==='refused'?t('ditolak','refused'):r.state==='unavailable'?t('data tidak tersedia','data unavailable'):r.state==='loading'?t('memuat','loading'):t('tidak menjawab','no answer');
+    const state=r.state==='ok'||r.state==='stale'?null:r.state==='partial'?t('buletin belum lengkap','incomplete bulletin'):r.state==='refused'?t('ditolak','refused'):r.state==='unavailable'?t('data tidak tersedia','data unavailable'):r.state==='loading'?t('memuat','loading'):t('tidak menjawab','no answer');
     const rule=r.rule?esc(lang==='id'?SOURCE_RULES[r.rule].limit[0]:SOURCE_RULES[r.rule].limit[1]):null;
     const verdict=r.verdict?esc(lang==='id'?verdictWord[r.verdict][0]:verdictWord[r.verdict][1]):null;
     const scope=r.scope?esc(lang==='id'?r.scope[0]:r.scope[1]):null;
@@ -328,7 +411,7 @@ function scheduleTemporalDeadline(){
  const now=Date.now(),deadlines=[];
  for(const p of weatherPoints(weatherData))for(const row of p.forecast)deadlines.push(Date.parse(row.validAt)+1);
  for(const p of airSamples(airData))deadlines.push(Date.parse(p.observedAt)+SOURCE_RULES.air.maxAgeMs+1);
- for(const a of activeWarnings(alertsData,now))deadlines.push(Date.parse(a.expires),Date.parse(a.sent)+SOURCE_RULES.alerts.maxAgeMs+1);
+ for(const a of activeWarnings(alertsData,now))deadlines.push(Date.parse(a.expires),Date.parse(a.sent)+SOURCE_RULES.alerts.warningMaxAgeMs+1);
  deadlines.push(Date.parse(alertsData?.publishedAt)+SOURCE_RULES.alerts.maxAgeMs+1);
  deadlines.push(Date.parse(floodData?.fetchedAt)+SOURCE_RULES.flood.maxAgeMs+1);
  const next=deadlines.filter(at=>Number.isFinite(at)&&at>now).sort((a,b)=>a-b)[0];
@@ -337,15 +420,28 @@ function scheduleTemporalDeadline(){
 function refreshTemporalStatus(){
  if(document.hidden)return;
  const now=Date.now(),signature=JSON.stringify([weatherPoints(weatherData).map(p=>nextWeatherPoint(p,now)?.validAt||null),sourceStatusRows(now).map(r=>[r.id,r.state,r.verdict]),activeWarnings(alertsData,now).map(a=>a.id)]);
- if(signature!==temporalSignature){temporalSignature=signature;renderWeather();renderAir();renderAlerts();renderFlood();}
+ if(signature!==temporalSignature){temporalSignature=signature;renderWeather();renderAir();renderAlerts();renderFlood();document.dispatchEvent(new Event('dashboard:feeds'));}
  renderSourceStatus();
 }
 async function refresh(){
  const id=++refreshId;sourceChecking=true;renderSourceStatus();$('refresh').disabled=true;$('feed-status').textContent=t('Memeriksa data terbitan…','Checking published feeds…');
- const jobs=[['/api/jakarta/weather',d=>{weatherData=d;renderWeather();}],['/api/atlas/air-quality',d=>{airData=d;renderAir();}],['/api/jakarta/alerts?lang='+lang,d=>{alertsData=d;renderAlerts();}],['/api/jakarta/earthquake',d=>{quakeData=d;renderQuake();}],['/api/jakarta/flood-reports',d=>{floodData=d;renderFlood();}]];
- await Promise.all(jobs.map(async([url,render])=>{const d=await get(url);const path=url.split('?')[0],source=SOURCE_DESCRIPTORS.find(x=>x.endpoint===path);if(source){if(d&&source.hasData(d))failedSince.delete(path);else if(!failedSince.has(path))failedSince.set(path,Date.now());}if(id===refreshId)render(d);}));
+ const jobs=[['/api/jakarta/weather',d=>{weatherData=d;renderWeather();}],['/api/atlas/air-quality',d=>{airData=d;renderAir();}],['/api/jakarta/alerts?lang='+lang,d=>{alertsData=d||{state:'unavailable'};renderAlerts();}],['/api/jakarta/earthquake',d=>{quakeData=d;renderQuake();}],['/api/jakarta/flood-reports',d=>{floodData=d;renderFlood();}]];
+ await Promise.all(jobs.map(async ([url, render]) => {
+  const data = await get(url);
+  if (id !== refreshId) return;
+  const path = url.split('?')[0];
+  const source = SOURCE_DESCRIPTORS.find(descriptor => descriptor.endpoint === path);
+  if (data && source.hasData(data)) failedSince.delete(path);
+  else if (!feedRefusals.has(path) && !failedSince.has(path)) failedSince.set(path, Date.now());
+  render(data);
+  temporalSignature = null;
+  renderSourceStatus();
+  document.dispatchEvent(new Event('dashboard:feeds'));
+ }));
  if(id!==refreshId)return;
  sourceChecking=false;sourceCheckedAt=Date.now();
+ renderAlerts();
+ document.dispatchEvent(new Event('dashboard:feeds'));
  $('refresh').disabled=false;
  renderSourceStatus();
 }
@@ -365,13 +461,13 @@ $('route-results').addEventListener('click',e=>{const b=e.target.closest('[data-
 $('civic-results').addEventListener('click',e=>{const b=e.target.closest('[data-green]');if(!b)return;const kind=$('civic-kind').value;const d=civicData[kind],f=d?.features[Number(b.dataset.green)];const overlayLabels={green:['referensi ruang hijau','green-space reference'],risk:['referensi risiko banjir','flood-risk reference'],situ:['referensi situ','lake reference']};if(f)showOverlay({type:'FeatureCollection',features:[f]},f.properties.name+' · '+t(...(overlayLabels[kind]||['referensi publik','public reference']))+' · '+date(d.retrievedAt));});
 function locate(e){const b=e.target.closest('[data-lng]');if(!b)return;showOverlay({type:'FeatureCollection',features:[{type:'Feature',properties:{name:b.dataset.name},geometry:{type:'Point',coordinates:[Number(b.dataset.lng),Number(b.dataset.lat)]}}]},b.dataset.name+' · '+t('titik referensi','reference point'));}
 $('civic-results').addEventListener('click',locate);$('route-detail').addEventListener('click',locate);
-$('alerts').addEventListener('click',e=>{const b=e.target.closest('[data-alert]');const a=alertsData?.alerts?.find(a=>a.id===b?.dataset.alert);if(a)showOverlay(a.geometry,'BMKG · '+a.headline);});
+$('alerts').addEventListener('click',e=>{const b=e.target.closest('[data-alert]');if(!b)return;const a=activeWarnings(alertsData,Date.now()).find(warning=>warningKeyFor(warning)===b.dataset.alert);if(hasWarningGeometry(a))showOverlay(a.geometry,'BMKG · '+a.headline,warningKeyFor(a));});
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));send({type:'atlas:setView',view:b.dataset.view});}));
-$('clear-overlay').addEventListener('click',()=>{showOverlay({type:'FeatureCollection',features:[]},t('Lapisan pilihan dihapus.','Selected overlay cleared.'));});
-window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==$('city-map').contentWindow)return;const d=e.data;if(d?.type==='jakarta-atlas'&&d.event==='ready'||d?.type==='atlas:ready'){mapReady=true;$('map-status').textContent=t('Atlas siap','Atlas ready');send({type:'atlas:setLanguage',language:lang});send({type:'atlas:setTheme',theme:document.documentElement.dataset.theme});if(selectedOverlay)showOverlay(selectedOverlay.data,selectedOverlay.label);if(requestedBuildingFilter)send({type:'atlas:setBuildingFilter',filter:requestedBuildingFilter});pendingMapMessages.splice(0).forEach(send);}});
+$('clear-overlay').addEventListener('click',()=>{clearOverlay(t('Lapisan pilihan dihapus.','Selected overlay cleared.'));});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==$('city-map').contentWindow)return;const d=e.data;if(d?.type==='jakarta-atlas'&&d.event==='ready'||d?.type==='atlas:ready'){mapReady=true;$('map-status').textContent=t('Atlas siap','Atlas ready');send({type:'atlas:setLanguage',language:lang});send({type:'atlas:setTheme',theme:document.documentElement.dataset.theme});pendingMapMessages.splice(0).forEach(send);reconcileWarningOverlay(activeWarnings(alertsData,Date.now()));if(selectedOverlay)send({type:'atlas:dashboardOverlay',data:selectedOverlay.data});if(requestedBuildingFilter)send({type:'atlas:setBuildingFilter',filter:requestedBuildingFilter});}});
 window.addEventListener('message',e=>{const d=e.data;if(e.origin===location.origin&&e.source===$('city-map').contentWindow&&d?.type==='jakarta-atlas'&&d.event==='language'&&['id','en'].includes(d.language)&&d.language!==lang)changeLanguage(d.language);});
 window.addEventListener('atlas:theme',e=>send({type:'atlas:setTheme',theme:e.detail}));
-$('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({build:DASHBOARD_BUILD,exportedAt:new Date().toISOString(),weather:weatherData,air:airData,alerts:alertsData,earthquake:quakeData,floodReports:floodData,transit:transit?{...transit,routes:undefined}:null,selectedRoute:routeDetail,civic,selectedOverlay,buildingView,officialCityData:window.officialCityEvidence||null,floodDesk:window.floodDeskEvidence||null,crm:{sourceUrl:'https://crm.jakarta.go.id/data-bulanan',viewerUrl:CRM_MONTHLY_URL,tier:'publisher-hosted-report',dataImported:false}},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='jakarta-evidence-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+$('export').addEventListener('click',()=>{const now=Date.now(), active=activeWarnings(alertsData,now);reconcileWarningOverlay(active);const blob=new Blob([JSON.stringify({build:DASHBOARD_BUILD,exportedAt:new Date().toISOString(),weather:weatherData,air:airData,alerts:alertsData,warningStatus:{state:warningState(alertsData,now),activeCount:active.length|| (warningState(alertsData,now)==='ok'?0:null)},earthquake:quakeData,floodReports:floodData,transit:transit?{...transit,routes:undefined}:null,selectedRoute:routeDetail,civic,selectedOverlay,buildingView,officialCityData:window.officialCityEvidence||null,floodDesk:window.floodDeskEvidence||null,crm:{sourceUrl:'https://crm.jakarta.go.id/data-bulanan',viewerUrl:CRM_MONTHLY_URL,tier:'publisher-hosted-report',dataImported:false}},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='jakarta-evidence-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 
 // Jakarta Satu's separate search/filter/legend jobs, adapted to a bounded popup.
 function renderExplorePlaces(){
@@ -417,7 +513,10 @@ function initDetailDialogs() {
  document.querySelectorAll('.dashboard-modal').forEach(dialog=>{
   dialog.addEventListener('close',()=>{
    if(dialog.id==='crm-dialog' && !$('crm-viewer-shell').hidden) $('crm-close').click();
-   dockPanels();returnFocus.get(dialog)?.focus();
+   dockPanels();
+   const opener = returnFocus.get(dialog);
+   if (opener && opener.checkVisibility?.() !== false) opener.focus();
+   else dialogOpener(dialog)?.focus();
   });
  });
  document.addEventListener('click',event=>{
@@ -428,11 +527,21 @@ function initDetailDialogs() {
   if(!dialog || dialog.tagName!=='DIALOG') return;
   event.preventDefault();
   document.querySelector('.city-controls').open=false;
-  returnFocus.set(dialog,trigger.closest?.('.city-controls')?document.querySelector('.city-controls > summary'):trigger);
-  if(dialog.id==='warnings-dialog') dialog.querySelector('.modal-content').append($('alerts-panel'));
-  dialog.showModal();
-  if(dialog.id==='explore-dialog')send({type:'atlas:requestBuildingView'});
+  const opener = trigger.closest('.city-controls') ? document.querySelector('.city-controls > summary')
+   : trigger.closest('#city-navigation') && phone.matches ? document.querySelector('#city-navigation > summary') : trigger;
+  if (opener === document.querySelector('#city-navigation > summary') && opener) opener.parentElement.open = false;
+  openDialog(dialog, opener);
  });
+ function dialogOpener(dialog) {
+  return phone.matches ? document.querySelector('#city-navigation > summary')
+   : document.querySelector('[data-open="'+dialog.id+'"]') || document.querySelector('.city-brand');
+ }
+ function openDialog(dialog, opener) {
+  returnFocus.set(dialog, opener);
+  if (dialog.id === 'warnings-dialog') warningBody.append(warnings);
+  dialog.showModal();
+  if (dialog.id === 'explore-dialog') send({type:'atlas:requestBuildingView'});
+ }
  const phone=matchMedia('(max-width:1199px)');
  const observations=document.querySelector('.observations');
  const warnings=$('alerts-panel');
@@ -446,7 +555,9 @@ function initDetailDialogs() {
  dockPanels();phone.addEventListener('change',dockPanels);
  const deepLink=location.hash.slice(1);
  const initial=$(deepLink+'-dialog');
- if(initial?.tagName==='DIALOG') initial.showModal();
+ if (initial?.tagName === 'DIALOG') {
+  openDialog(initial, dialogOpener(initial));
+ }
 }
 initDetailDialogs();
 applyLanguage();refresh();setInterval(()=>{if(!document.hidden)void refresh();},5*60000);

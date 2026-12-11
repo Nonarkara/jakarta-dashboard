@@ -25,8 +25,15 @@ function accessState(state){
 }
 function renderFloodLive(){
  const cards=[];
- const active=(alertsData?.alerts||[]).filter(a=>!stale(a.sent,12*3600000)&&Date.parse(a.expires)>Date.now());
- cards.push('<article class="reading"><div class="reading-top"><strong>'+t('Peringatan BMKG aktif','Active BMKG warnings')+'</strong><strong>'+num(active.length)+'</strong></div><p>'+(active.length?esc(active[0].headline):t('Tidak ada peringatan aktif yang dikembalikan untuk DKI, Jawa Barat dan Banten.','No active warnings returned for DKI, West Java and Banten.'))+'</p>'+evidence('BMKG',t('buletin resmi','official bulletin'),alertsData?.publishedAt,t('Buletin','Bulletin'))+'</article>');
+ const now = Date.now();
+ const state = warningState(alertsData, now);
+ const active = activeWarnings(alertsData, now);
+ const status = warningStatusText(state, alertsData);
+ const count = active.length || (state === 'ok' ? 0 : null);
+ const stamp = alertsData?.publishedAt ? evidence('BMKG', t('buletin resmi','official bulletin'), alertsData.publishedAt, t('Buletin','Bulletin')) : '';
+ cards.push('<article class="reading"><div class="reading-top"><strong>'+t('Peringatan BMKG aktif','Active BMKG warnings')+'</strong><strong>'+num(count)+'</strong></div>'
+  +(active.length?'<p>'+esc(active[0].headline)+'</p>':'')
+  +(state==='ok'&&active.length?'':status?'<p>'+esc(status)+'</p>':unavailable(alertsUrl()))+stamp+'</article>');
  const points=(weatherData?.points||[]).filter(p=>p.available);
  const rain=points.map(p=>{
   const rows=(p.forecast||[]).filter(r=>Date.parse(r.validAt)>Date.now()&&Date.parse(r.validAt)<=Date.now()+24*3600000);
@@ -35,7 +42,8 @@ function renderFloodLive(){
  });
  cards.push('<article class="reading"><div class="reading-top"><strong>'+t('Prakiraan resmi menyebut hujan','Official forecasts mention rain')+'</strong><strong>'+(rain.length?num(rain.filter(r=>r.wet>0).length)+'/'+num(rain.length):'—')+'</strong></div><p>'+(rain.length?rain.map(r=>esc(r.name)+' '+num(r.wet)+'/'+num(r.total)+' '+t('interval 24 jam','intervals in 24 h')).join(' · '):t('Prakiraan BMKG tidak tersedia.','BMKG forecasts unavailable.'))+'</p>'+(rain[0]?.valid?evidence('BMKG',t('prakiraan resmi','official forecast'),rain[0].valid):'')+'</article>');
  const reports=floodData;
- cards.push('<article class="reading"><div class="reading-top"><strong>'+t('Laporan banjir warga','Citizen flood reports')+'</strong><strong>'+(reports?.available?num(reports.reportCount):'—')+'</strong></div><p>'+(reports?.available?t('Laporan warga dalam satu jam terakhir; tanpa laporan bukan berarti jalan kering.','Citizen reports in the last hour; no reports does not mean dry streets.'):'—')+'</p>'+(reports?evidence('PetaBencana',t('laporan warga','crowdsourced'),reports.fetchedAt,t('Diambil','Retrieved')):'')+'</article>');
+ const currentReports=hasFloodReports(reports)&&!stale(reports.fetchedAt,SOURCE_RULES.flood.maxAgeMs,now);
+ cards.push('<article class="reading"><div class="reading-top"><strong>'+t('Laporan banjir warga','Citizen flood reports')+'</strong><strong>'+(currentReports?num(reports.reportCount):'—')+'</strong></div><p>'+(currentReports?t('Laporan warga dalam satu jam terakhir; tanpa laporan bukan berarti jalan kering.','Citizen reports in the last hour; no reports does not mean dry streets.'):'—')+'</p>'+(reports?evidence('PetaBencana',t('laporan warga','crowdsourced'),reports.fetchedAt,t('Diambil','Retrieved')):'')+'</article>');
  $('flood-live').innerHTML=cards.join('');
 }
 function renderFloodNetwork(){
@@ -96,13 +104,14 @@ function renderFloodSitu(){
  +accessState(d.accessStates?.tide);
 }
 function renderFloodDesk(){renderFloodObservation();renderFloodLive();renderFloodNetwork();renderFloodRisk();renderFloodSitu();}
+document.addEventListener('dashboard:feeds',()=>{if($('flood-dialog').open)renderFloodLive();});
 document.addEventListener('dashboard:language',()=>{if(floodDesk||floodDeskLoad)renderFloodDesk();});
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-risk-kelurahan]');
  if(b){const code=b.dataset.riskKelurahan;const row=floodDesk?.riskSummary?.find(r=>r.kelurahanCode===code);if(row)showRiskPolygons(code,row.kelurahan);return;}
- if(e.target.closest('[data-open="flood-dialog"]'))loadFloodDesk();
+ if(e.target.closest('[data-open="flood-dialog"]')){renderFloodLive();loadFloodDesk();}
 });
-if($('flood-dialog').open)loadFloodDesk();
+if($('flood-dialog').open){renderFloodLive();loadFloodDesk();}
 
 function renderFloodObservation(){
  const d=floodObservation;

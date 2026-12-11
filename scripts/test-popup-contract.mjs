@@ -28,7 +28,7 @@ const context=vm.createContext({document,$:get,matchMedia:()=>media,location:{ha
 const start=js.indexOf('function initDetailDialogs()');const end=js.indexOf('initDetailDialogs();',start);
 vm.runInContext(js.slice(start,end)+'initDetailDialogs();',context);
 for(const id of ['weather-detail','mobility','civic','crm','sources','flood']){
- const d=get(id+'-dialog');const trigger=new Node('trigger');trigger.dataset.open=d.id;
+ const d=get(id+'-dialog');const trigger=new Node('trigger');trigger.closest=()=>null;trigger.dataset.open=d.id;
  let prevented=false;document.click({target:{closest:()=>trigger},preventDefault(){prevented=true;}});
  assert.equal(prevented,true);assert.equal(d.open,true,'button opens '+id);if(id==='crm')shell.hidden=false;d.close();assert.equal(trigger.focused,true,'closing restores focus');
  assert.match(html,new RegExp('<dialog id="'+id+'-dialog"[^]*?<section id="'+id+'"'),'original '+id+' content stays inside its dialog');
@@ -46,3 +46,8 @@ document.querySelector=s=>s==='.city-controls > summary'?controlsSummary:priorQu
 const nestedTrigger=new Node('nested');nestedTrigger.dataset.open='civic-dialog';nestedTrigger.closest=()=>get('controls');
 document.click({target:{closest:()=>nestedTrigger},preventDefault(){}});
 get('civic-dialog').close();assert.equal(controlsSummary.focused,true,'drawer action restores focus to visible Controls summary');
+
+context.location.hash = '#warnings';
+vm.runInContext('initDetailDialogs();', context);
+assert.equal(get('warnings-dialog').open,true,'direct link opens Warnings');
+assert.equal(get('alerts-panel').parent,get('warnings-dialog').content,'desktop deep link docks the actual warnings inside the dialog');

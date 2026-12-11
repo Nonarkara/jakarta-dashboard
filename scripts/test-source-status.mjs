@@ -88,13 +88,12 @@ const block = js.slice(blockStart, blockEnd);
 // alerts panel likewise. A status view with its own limits is a second
 // opinion, and a second opinion is not evidence.
 assert.ok(js.includes('stale(p.observedAt,SOURCE_RULES.air.maxAgeMs)'), 'the air panel reads the shared limit');
-assert.ok(js.includes('stale(a.sent,SOURCE_RULES.alerts.maxAgeMs,now)'), 'the alerts panel reads the shared limit');
+assert.ok(js.includes('stale(a.sent, SOURCE_RULES.alerts.warningMaxAgeMs, now)'), 'the alerts panel reads the shared limit');
 assert.ok(!/stale\(p\.observedAt,\s*\d/.test(js), 'the air panel does not carry a limit of its own');
 assert.ok(!/stale\(a\.sent,\s*\d/.test(js), 'the alerts panel does not carry a limit of its own');
 
 // ── 3. The behaviour, in a sandbox ────────────────────────────────────────
 const AIR_FRESH_MS = 3 * 3600000;
-const ALERTS_FRESH_MS = 12 * 3600000;
 
 function load(payloads, refusals = new Map()) {
   const elements = new Map();
@@ -258,6 +257,11 @@ for(const [id,payload] of [['weather',{points:[]}],['air',[]],['alerts',{availab
  const state=load({...good,[id]:payload}).context.sourceStatusRows(NOW).find(r=>r.id===id);
  assert.equal(state.state,'unavailable',id+' outage/empty data is not a usable answer');
 }
+const partial = load({...good, alerts:{available:false,state:'partial',publishedAt:hourAgo,alerts:[],missing:1}}).context.sourceStatusRows(NOW).find(r=>r.id==='alerts');
+assert.equal(partial.state,'partial','an incomplete bulletin is visible as incomplete');
+assert.equal(partial.stamp,hourAgo);
+const oldBulletin = load({...good, alerts:{available:true,publishedAt:fourHoursAgo,alerts:[]}}).context.sourceStatusRows(NOW).find(r=>r.id==='alerts');
+assert.equal(oldBulletin.state,'stale','the bulletin has a different age limit from individual warnings');
 assert.equal(load({...good,flood:{...good.flood,reportCount:0}}).context.sourceStatusRows(NOW).find(r=>r.id==='flood').state,'ok','genuine zero reports remain data');
 const mixed=load({...good,air:[{aqi:10,observedAt:hourAgo},{aqi:90,observedAt:fourHoursAgo}]}).context.sourceStatusRows(NOW).find(r=>r.id==='air');
 assert.equal(mixed.verdict,'mixed','a new location cannot mask an old one');assert.equal(mixed.stamp,fourHoursAgo,'oldest sample is named explicitly');

@@ -1,11 +1,11 @@
 {
   "uiFingerprint": "009a72a4f9d2adb870db0137b2fd35c490e5a275db15047ee6bc91647ffcac6a",
-  "auditor": "Codex walkthrough reviewer",
-  "reviewer": "Codex walkthrough reviewer",
+  "auditor": "Codex Astra",
+  "reviewer": "Codex Astra",
   "builder": "Codex Sol",
   "verdict": "PASS",
-  "scope": "Atlas City watch, map evidence, lens keyboard navigation, Research language handoff, and atlas heading type scale. Third review pass including cafd77b, a81a5d6, and 5dbceb7. Responsive focus migration retest on c38a2fa.",
-  "url": "http://127.0.0.1:8794/atlas",
+  "scope": "BMKG warnings, Flood desk, status, map selection and responsive focus",
+  "url": "http://127.0.0.1:8796/?lang=en#warnings",
   "widths": [
     320,
     390,
@@ -16,54 +16,34 @@
     "id",
     "en"
   ],
-  "date": "2026-12-10",
+  "date": "2026-12-11",
   "findings": [
     {
       "status": "closed",
-      "id": "watch-obscures-selected-map",
-      "note": "Starting from Height confidence, keyboard activation closes City watch and Controls, selects Observed water, keeps the watch camera target and zoom, and focuses the visible observation control."
+      "id": "DQ-01",
+      "note": "Partial warnings keep readable headlines and completeness notice. A rate-limited warning updates while weather is pending. Expiry removes the headline."
     },
     {
       "status": "closed",
-      "id": "wide-observation-keyboard-exit",
-      "note": "At 1024 and 1440 the source link receives focus and Escape leaves visible source information open. At 320 and 390 the disclosure summary receives focus, and Escape closes the disclosure and returns focus to its summary."
+      "id": "AX-10",
+      "note": "Warnings direct links show the bulletin. Escape after resizing returns focus to the visible Menu summary. Selecting a map action closes the narrow menu."
     },
     {
       "status": "closed",
-      "id": "lens-keyboard-direction",
-      "note": "ArrowRight, ArrowLeft, Home and End move to visible, hittable controls. The selected lens and map remain in place until Enter."
-    },
-    {
-      "status": "closed",
-      "id": "research-language-handoff",
-      "note": "Research opens in the selected language from the phone Controls menu and the direct wide-screen Research link in fresh browser contexts."
-    },
-    {
-      "status": "verified",
-      "id": "neighboring-heading-sizes",
-      "note": "The regional haze total and rain, water and atmosphere heading both compute to 14 px. The drawer heading fits and the document has no horizontal overflow at the tested widths."
-    },
-    {
-      "status": "closed",
-      "id": "observation-focus-across-widths",
-      "note": "Chromium can blur the phone summary before the responsive event. The fixed candidate recovered focused Observation across a 390→1024→390 resize in five fresh browser runs. It focused the visible source link on wide screens and restored the collapsed phone summary on return. Reopen and Escape still worked."
+      "id": "IF-01",
+      "note": "The actual child map acknowledged one feature on selection and zero on refusal. An identical refresh did not reframe the map."
     }
   ],
   "verified": [
-    "Independent Chromium browser run passed at 320 Indonesian and at 390, 1024 and 1440 in Indonesian and English, with reduced motion enabled and no uncaught page errors.",
-    "The standalone map rectangles were 320×689, 390×793, 1024×713 and 1440×845 respectively. The watched place camera reached the supplied coordinates at zoom 11 in each case.",
-    "Watch dates and rainfall forecasts are distinctly labelled in both languages. Observation shows the source, date in UTC, and the missing-pixel caution.",
-    "Browser screenshots were inspected at all four viewport widths. The map remains the visual entry with controls and the observation panel on its edge."
+    "Independent Chromium review in both languages at 320, 390, 1024 and 1440 px. No horizontal dialog spill at doubled text sizes."
   ],
   "keptOnPurpose": [
-    "Quick jump label wraps at 320 as previously reviewed."
+    "Existing column grid, map position, typography and source-status grouping."
   ],
   "unverified": [
-    "Watch, observation, and fire API inputs were injected fixtures. The local browser test did not verify production PMTiles, satellite imagery availability, or a physical phone.",
-    "Complete loaded, loading, empty and refused state matrix across all lenses and dashboard dialogs, screen-reader semantics, and native-speaker translation review."
+    "Provider states used synthetic responses. Independent review did not attest to live BMKG or PMTiles coverage."
   ],
   "tools": {
-    "browser": "Chromium through Playwright",
-    "captures": "/private/tmp/jakarta-independent.Lic1cu"
+    "browser": "Chromium through Playwright"
   }
 }

@@ -19,6 +19,7 @@ import { mkdirSync } from 'node:fs';
 import {auditDashboardChrome} from './dashboard-chrome-audit.mjs';
 import {auditAtlasTextReflow} from './atlas-text-reflow-audit.mjs';
 import {auditCensusReadiness} from './census-readiness-browser.mjs';
+import {auditWarnings} from './warning-browser-audit.mjs';
 import {auditStatusClock} from './status-clock-browser-audit.mjs';
 import {auditRefusalSessions} from './refusal-session-audit.mjs';
 import {panelReadiness} from './panel-readiness.mjs';
@@ -586,6 +587,8 @@ for(const width of [1440,390]){
 
 await auditRefusalSessions(browser,BASE);
 record('refusal sessions','Research/haze recovery and independent feeds',true,'actual controllers, current synthetic fixtures, EN/ID and no page errors');
+await auditWarnings(browser,BASE);
+record('warning lifecycle','bilingual warning states and map expiry',true,'controlled CAP responses, both widths, real atlas iframe and evidence download');
 await auditStatusClock(browser,BASE);
 record('source-clock','time-driven evidence and accessible stable status',true,'controlled real page, no clock-driven status writes, expiry, unavailable feeds and reachable zones');
 await auditDashboardChrome(browser,BASE,{archiveBase:process.env.ARCHIVE_BASE||''});
