@@ -59,7 +59,7 @@ export async function auditWarnings(browser, base) {
       await page.waitForFunction(() => !document.querySelector('#refresh').disabled);
     };
     const openFromMenu = async id => {
-      const trigger = page.locator('[data-open="'+id+'"]');
+      const trigger = page.locator('#city-navigation [data-open="'+id+'"]');
       if (width < 1200 && !(await trigger.isVisible())) await page.locator('#city-navigation > summary').press('Enter');
       await trigger.press('Enter');
     };
