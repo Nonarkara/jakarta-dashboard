@@ -89,7 +89,7 @@ for (const [W, H, lang] of VIEWPORTS.flatMap(size => LANGUAGES.map(language => [
     const flow = FLOWS[lens];
     const flowing = !flow || await page.waitForFunction(f => document.querySelector('.flow-canvas')?.dataset.flow === f, flow, { timeout: 25000 }).then(() => true, () => false);
     const mapReady = await page.waitForFunction(() => {
-      const canvas = document.querySelector('#map canvas');
+      const canvas = document.querySelector('#atlas-map canvas');
       return canvas?.checkVisibility() && canvas.width > 0
         && document.querySelector('#atlas-map-loading')?.checkVisibility() === false;
     }, null, { timeout: 20000 }).then(() => true, () => false);
