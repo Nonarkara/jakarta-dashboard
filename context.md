@@ -10,7 +10,7 @@
 - **Three anti-slop lock layers:**
   1. Commit hook: `.githooks/pre-commit` (`bash scripts/install-hooks.sh` once per clone)
   2. Gate ratchet: `scripts/slop-ratchet.mjs` (0 new S1 allowed; S0 always fails)
-  3. Release review receipt: `scripts/check-review-receipt.mjs` checks `design/review-receipt.json` (`uiFingerprint` of `public/*.{css,html}` + independent auditor != builder)
+  3. Release review receipt: `scripts/check-review-receipt.mjs` checks `design/review-receipt.json` (`uiFingerprint` of `public/*.{css,html,js,mjs}` + independent auditor != builder)
 - **Open owner items:**
   - Walkthrough with Indonesian friend in Jakarta + three pilot gaps
   - Agency data-use terms & better elevation source (BIG DEMNAS / LiDAR)
