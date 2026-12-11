@@ -48,6 +48,13 @@ export function transportWindow(rows, validAt, limit = 6) {
   return Array.from({length:limit},(_,i)=>rows.find(r=>Date.parse(r.validAt)===at+i*3600000)||{windMs:null,windFromDeg:null});
 }
 
+function usableTimeline(data) {
+  const cell = value => Number.isFinite(value?.lat) && Number.isFinite(value?.lng);
+  return data?.available === true && cell(data.grid?.air) && (!data.grid.wind || cell(data.grid.wind))
+    && Array.isArray(data.times) && data.times.length > 0 && data.times.length <= 72
+    && data.times.every(row => Number.isFinite(Date.parse(row?.validAt)));
+}
+
 export function createAirTimeline(map, {text: t, active, buildTag}) {
   let data = null, load = null, epoch = 0;
   let refusal = null;
@@ -141,11 +148,14 @@ export function createAirTimeline(map, {text: t, active, buildTag}) {
     if (!body || active() !== 'air') return;
     stopTransport();
     if (hiddenListener) { document.removeEventListener('visibilitychange',hiddenListener);hiddenListener=null; }
-    body.querySelector('#air-timeline-section')?.remove();
+    const previous = body.querySelector('#air-timeline-section');
+    const open = previous?.open === true;
+    previous?.remove();
     // Folded by default: the wind section leads the air lens and the map keeps the
     // screen (surgical-table rule). The CAMS table opens on request.
     const section = el('details', undefined, 'air-timeline');
     section.id = 'air-timeline-section';
+    section.open = open;
     section.append(el('summary', t('CAMS 48-hour model timeline', 'Linimasa model CAMS 48 jam')));
     if (!data) {
       section.append(el('p', t('Loading the model timeline…', 'Memuat linimasa model…'), 'note'));
@@ -158,7 +168,7 @@ export function createAirTimeline(map, {text: t, active, buildTag}) {
       const retry=el('button',t('Retry model timeline','Coba lagi linimasa model'));retry.type='button';retry.addEventListener('click',()=>show(body));section.append(retry);
       body.append(section); return;
     }
-    if (!data.available) {
+    if (!usableTimeline(data)) {
       section.append(el('p', t('The model timeline is unavailable or failed validation. Nothing is shown as zero.', 'Linimasa model tidak tersedia atau gagal validasi. Tidak ada yang ditampilkan sebagai nol.'), 'note'));
       const retry=el('button',t('Retry model timeline','Coba lagi linimasa model'));retry.type='button';retry.addEventListener('click',()=>show(body));section.append(retry);
       body.append(section); return;
@@ -197,7 +207,7 @@ export function createAirTimeline(map, {text: t, active, buildTag}) {
     const myEpoch = epoch;
     data=null;render(body);
     load = get('/api/atlas/air-timeline')
-      .then(d => { if(myEpoch === epoch) data = d; return d; })
+      .then(d => { if(myEpoch === epoch) data = d || {available:false}; return d; })
       .catch((error) => {
         if(myEpoch === epoch){
           refusal = isRefusalError(error) ? error : null;

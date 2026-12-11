@@ -1066,6 +1066,25 @@ body.atlas-workbench .atlas-lens-popup:has(details[open] > .polder-budget) { wid
   body.atlas-workbench[data-lens="air"] .wind-compass { bottom:112px; }
   body.atlas-workbench[data-lens="air"] .atlas-lens-popup { max-height:calc(100svh - 288px); }
 }
+/* At enlarged mobile text, the Air readouts share the evidence scroll and
+   keep the lower map actions clear. The measured edges follow wrapped labels. */
+body.atlas-workbench[data-lens="air"][data-air-reflow] .atlas-quick { bottom:52px; }
+body.atlas-workbench[data-lens="air"][data-air-reflow] #atlas-lens-evidence { align-self:stretch; }
+body.atlas-workbench[data-lens="air"][data-air-reflow] #atlas-lens-evidence > summary { height:100%; }
+body.atlas-workbench[data-lens="air"][data-air-reflow] .atlas-lenses > button[data-lens] {
+  max-inline-size:calc(100% - var(--air-evidence-width, 124px));
+  white-space:normal;
+}
+body.atlas-workbench[data-lens="air"][data-air-reflow] .atlas-quick-details { flex:0 1 auto; max-inline-size:100%; }
+body.atlas-workbench[data-lens="air"][data-air-reflow] .atlas-lens-popup {
+  top:var(--air-evidence-top, 104px);
+  bottom:var(--air-evidence-bottom, 112px);
+  width:calc(100vw - 16px);
+  max-height:none;
+}
+body[data-lens="air"][data-air-reflow] #wind-field-section :is(.wind-chip, .wind-compass) {
+  position:static; max-width:100%; margin:0 0 4px; white-space:normal; line-height:1.3;
+}
 /* The budget's action buttons carried a lone right-edge hairline, so "Locate
    boundary | Refresh rain |" read as a rule-separated list. They are chips like
    every other action row: a full hairline, the selected one in solid ink. */

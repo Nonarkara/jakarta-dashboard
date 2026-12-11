@@ -129,6 +129,20 @@ export function createWindField(map, { text: t, active, buildTag, flow }) {
     if (b) { b.textContent = t('Play wind field', 'Putar medan angin'); b.setAttribute('aria-pressed', 'false'); }
   }
 
+  function placeWindReadouts() {
+    const chip = document.getElementById('wind-not-pollution-chip');
+    const compass = document.getElementById('wind-compass');
+    const panel = document.getElementById('wind-field-section');
+    const wrap = document.querySelector('.atlas-map-wrap');
+    const target = document.body?.hasAttribute('data-air-reflow') && panel ? panel : wrap;
+    if (!target) return;
+    const displaced = [chip, compass].filter(node => node && node.parentElement !== target);
+    if (displaced.length) {
+      if (target === panel) panel.querySelector('h3')?.after(...displaced);
+      else target.append(...displaced);
+    }
+  }
+
   // Phones keep the evidence panel folded, so the rule rides on the map itself.
   function showChip() {
     let chip = document.getElementById('wind-not-pollution-chip');
@@ -170,6 +184,7 @@ export function createWindField(map, { text: t, active, buildTag, flow }) {
   }
 
   function hide() {
+    globalThis.window?.removeEventListener('atlas:air-reflow', placeWindReadouts);
     document.getElementById('wind-not-pollution-chip')?.remove();
     document.getElementById('wind-compass')?.remove();
     stop();
@@ -218,6 +233,7 @@ export function createWindField(map, { text: t, active, buildTag, flow }) {
     frameNodes = [];
     showChip();
     showCompass(cells, hour);
+    placeWindReadouts();
     // Particles: one shared canvas, reading the same cells (u, v in m/s).
     flow?.setField(cells, { label: 'wind10' });
     updateReadout(data, cells);
@@ -326,6 +342,7 @@ export function createWindField(map, { text: t, active, buildTag, flow }) {
     reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
     hiddenListener = () => { if (document.hidden) stop(); };
     document.addEventListener('visibilitychange', hiddenListener);
+    window.addEventListener('atlas:air-reflow', placeWindReadouts);
     panel.index = Math.max(0, currentIndex());
     drawField(panel.index);
   }

@@ -135,6 +135,14 @@ await assert.rejects(readObservationResponse(Response.json(datedBody,{status:503
   const text=n=>(n.textContent||'')+' '+(n.children||[]).map(text).join(' ');
   assert.match(text(body),/0 current levels/);assert.match(text(body),/1 kept as dated evidence/);assert.match(text(body),/Dated station/);assert.match(text(body),/2.4 m/);
   ui.clear();
+  globalThis.fetch=async path=>String(path).includes('waterways.geojson')?Response.json(water)
+    : String(path)==='/api/atlas/hydrology'?Response.json({stations:{length:1},predictions:{}})
+    : String(path).includes('hydrology-reference')?Response.json({stations:{}}):Response.json({}, {status:503});
+  const corrupt=node();
+  await ui.show('waterways',corrupt);
+  assert.match(text(corrupt),/Current gauge readings unavailable/);
+  assert.doesNotMatch(text(corrupt),/0 current levels|0 gauges/);
+  ui.clear();
   const realNow=Date.now,realSetTimeout=globalThis.setTimeout,realClearTimeout=globalThis.clearTimeout;
   let clock=Date.UTC(2026,9,18,15,0),deadline,gaugeHandle;
   Date.now=()=>clock;

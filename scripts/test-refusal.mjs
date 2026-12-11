@@ -178,6 +178,26 @@ globalThis.Option = class { constructor(text, value) { this.textContent = text; 
   ui.clear();
 }
 
+// A successful HTTP response with an invalid CAMS shape must settle and
+// following valid results must render through the same controller.
+{
+  const at = new Date().toISOString();
+  const valid = {available:true, grid:{air:{lat:-6.2,lng:106.8}}, times:[{validAt:at,pm25:14}],
+    firstValidAt:at,lastValidAt:at,checkedAt:at,resolution:'fixture'};
+  const ui = createAirTimeline(testMap, {text: en, active: () => 'air', buildTag: 'test'});
+  for (const payload of [null, {available:true}, {...valid,times:[]}, {...valid,times:[null]}, valid]) {
+    globalThis.fetch = async () => Response.json(payload);
+    const body = node();
+    ui.show(body);
+    for (let i=0;i<20;i++) await new Promise(resolve=>setImmediate(resolve));
+    const output=textOf(body);
+    assert.doesNotMatch(output,/Loading the model timeline/);
+    if (payload===valid) assert.match(output,/Peak PM2.5.*14/);
+    else assert.match(output,/unavailable or failed validation/);
+  }
+  ui.clear();
+}
+
 // Real controllers must terminate a refused load and a later ordinary outage.
 for(const [name,create,lens] of [['pressure',createSynoptic,'rain'],['wind',createWindField,'air']]){
   let status=429;

@@ -1,6 +1,6 @@
 import {waterOverlayAnchor} from './water-layer-order.js';
 import {createPolderBudget} from './polder-budget.js';
-import {createWaterContext} from './water-context.js?v=coastal-worldcover-v1';
+import {createWaterContext} from './water-context.js?v=coastal-worldcover-v2';
 import {RefusalError,refusalSeconds,isRefusalError,refusalMessage} from './refusal.js';
 // Lazy map lenses: mapped hydrography, dated gauges/model flow, public traffic-camera references.
 export function volumeM3(dischargeM3s,hours) {
@@ -17,7 +17,7 @@ export function isDatedHydrologyEnvelope(data) {
   return data?.contract==='hydrology-v1' && data.available===false && data.freshLevels===0 &&
     typeof data.checkedAt==='string' && Number.isFinite(Date.parse(data.checkedAt)) &&
     Array.isArray(data.predictions) && data.predictions.length===0 && Array.isArray(data.stations) && data.stations.length<=1000 &&
-    data.stations.every(s=>typeof s.id==='string' && typeof s.name==='string' && typeof s.basin==='string' &&
+    data.stations.every(s=>typeof s?.id==='string' && typeof s.name==='string' && typeof s.basin==='string' &&
       Number.isFinite(s.lng) && s.lng>=106.4 && s.lng<=107.2 && Number.isFinite(s.lat) && s.lat>=-6.9 && s.lat<=-5.9 &&
       s.fresh===false && ['stale','unknown'].includes(s.levelState) && (s.levelM===null || Number.isFinite(s.levelM)) &&
       (s.observedAt===null || typeof s.observedAt==='string' && Number.isFinite(Date.parse(s.observedAt))) &&
@@ -28,6 +28,11 @@ export async function readObservationResponse(response,path) {
   // server did not measure, and it must never be mistaken for a reading.
   if(response.status===429){const body=await response.json().catch(()=>null);throw new RefusalError(refusalSeconds(response,body));}
   if(response.ok)return response.json();
+  if(path==='/api/atlas/coastal' && response.status===503){
+    const data=await response.json();
+    if(data?.contract==='coastal-v1'&&data.station?.code==='XJ001'&&data.available===false&&data.stale===true
+      &&Number.isFinite(Date.parse(data.validTo)))return data;
+  }
   if(path==='/api/atlas/hydrology' && response.status===503){const data=await response.json();if(isDatedHydrologyEnvelope(data))return data;}
   throw new Error('source '+response.status);
 }
@@ -221,14 +226,38 @@ export function createController(map,{text:t,active,buildTag}) {
     // "0 current levels · 58 without a usable level" — a claim about the
     // city's water made from a request the server never answered. So a
     // refusal stops here, before the fallback, and says what happened.
-    let refusal=null;
-    try {hydrology=await get('/api/atlas/hydrology');}catch(error){if(isRefusalError(error))refusal=error;else hydrology={stations:[],predictions:[],available:false};}
-    if(refusal){if(token!==epoch)return;measure.replaceChildren();measure.append(el('p',refusalMessage(refusal.retryAfterSeconds,t),'note'));return;}
-    if(!hydrology.stations?.length){let reference;try{reference=await get('/data/jakarta-v1/hydrology-reference.json?v='+buildTag);}catch{reference={stations:[],checkedAt:null};}hydrology={...hydrology,stations:reference.stations.map(s=>({...s,levelM:null,observedAt:null,levelState:'unknown',sourceUrl:reference.sourceUrl})),checkedAt:hydrology.checkedAt||reference.checkedAt,predictions:hydrology.predictions||[]};}if(token!==epoch)return;
+    let reading=null;
+    try { reading=await get('/api/atlas/hydrology'); }
+    catch(error) {
+      if(token!==epoch)return;
+      if (isRefusalError(error)) {
+        measure.replaceChildren(el('p',refusalMessage(error.retryAfterSeconds,t),'note'));
+        return;
+      }
+    }
+    if(token!==epoch)return;
+    const station = row => typeof row?.id==='string' && typeof row.name==='string'
+      && typeof row.basin==='string' && Number.isFinite(row.lng) && row.lng>=106.4 && row.lng<=107.2
+      && Number.isFinite(row.lat) && row.lat>=-6.9 && row.lat<=-5.9;
+    const observed=Array.isArray(reading?.stations) ? reading.stations.filter(station) : [];
+    let stations=observed, reference=null;
+    if(!observed.length) {
+      try { reference=await get('/data/jakarta-v1/hydrology-reference.json?v='+buildTag); }
+      catch { /* The explicit unavailable state below covers both sources. */ }
+      if(token!==epoch)return;
+      stations=Array.isArray(reference?.stations) ? reference.stations.filter(station).map(row=>({
+        ...row,levelM:null,observedAt:null,levelState:'unknown',sourceUrl:reference.sourceUrl,
+      })) : [];
+    }
+    const predictions=Array.isArray(reading?.predictions) ? reading.predictions.filter(row=>typeof row?.name==='string') : [];
+    hydrology={...reading,stations,predictions,checkedAt:reading?.checkedAt||reference?.checkedAt};
     measure.replaceChildren();
+    if(!observed.length) note(measure,'Current gauge readings unavailable. Reference locations have no measured level here.',
+      'Pembacaan pos terkini tidak tersedia. Lokasi referensi tidak memiliki tinggi terukur di sini.');
+    if(!stations.length&&!predictions.length)return;
     const fresh=hydrology.stations.filter(s=>gaugeState(s)==='fresh').length;
     const dated=hydrology.stations.filter(s=>gaugeState(s)==='stale').length;
-    const summary=el('p',number(fresh,0)+' '+t('current levels','tinggi terkini')+' · '+number(dated,0)+' '+t('kept as dated evidence','disimpan sebagai bukti bertanggal')+' · '+number(hydrology.stations.length-fresh-dated,0)+' '+t('without a usable level','tanpa tinggi terpakai')+' / '+number(hydrology.stations.length,0)+' '+t('gauges','pos')+' · '+time(hydrology.checkedAt));measure.append(summary);
+    const summary=el('p',number(fresh,0)+' '+t('current levels','tinggi terkini')+' · '+number(dated,0)+' '+t('kept as dated evidence','disimpan sebagai bukti bertanggal')+' · '+number(hydrology.stations.length-fresh-dated,0)+' '+t('without a usable level','tanpa tinggi terpakai')+' / '+number(hydrology.stations.length,0)+' '+t('gauges','pos')+' · '+time(hydrology.checkedAt));if(stations.length)measure.append(summary);
     const ageButtons=[];
     note(measure,'Gauge levels use local datums. A reading older than three hours is dated evidence, never a current level — a trial display policy, not a provider service interval. Invalid future timestamps are excluded. No city-wide measured inflow or direction is available from these levels.','Tinggi pos memakai datum setempat. Pembacaan lebih dari tiga jam adalah bukti bertanggal, bukan tinggi terkini — kebijakan tampilan percobaan, bukan interval layanan penyedia. Waktu masa depan yang tidak valid dikeluarkan. Pembacaan ini tidak memberikan total air masuk atau arah aliran kota terukur.');
     if(hydrology.stations.length){

@@ -129,13 +129,61 @@
         : (index + step + lenses.length) % lenses.length;
       lenses[next].focus({ preventScroll: true });
     });
+    const revealPressed = () => {
+      const pressed = strip.querySelector('button[data-lens][aria-pressed="true"]');
+      if (pressed) reveal(pressed);
+      else update();
+    };
+    window.addEventListener('atlas:air-reflow', () => requestAnimationFrame(revealPressed));
     strip.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    window.addEventListener('resize', () => requestAnimationFrame(revealPressed));
     window.addEventListener('atlas:language', () => requestAnimationFrame(update));
     new MutationObserver((records) => {
       for (const record of records) if (record.target.getAttribute('aria-pressed') === 'true') reveal(record.target);
     }).observe(strip, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
     requestAnimationFrame(() => { const pressed = strip.querySelector('button[data-lens][aria-pressed="true"]'); pressed ? reveal(pressed) : update(); });
     if (document.fonts) document.fonts.ready.then(update);
+  }
+  // Enlarged mobile text needs a single scrollable Air evidence panel.
+  if (typeof ResizeObserver !== 'undefined') {
+    const evidence = document.getElementById('atlas-lens-evidence');
+    const summary = evidence?.querySelector('summary');
+    const quick = document.getElementById('atlas-areas');
+    const layers = document.querySelector('.atlas-layers summary');
+    const sources = document.querySelector('.atlas-embedded-drawer > summary');
+    const narrow = window.matchMedia('(max-width: 700px)');
+    function fitAirEvidence() {
+      if (!summary || !quick) return;
+      const style = getComputedStyle(summary);
+      // Mobile text enlargement changes the rendered size; the authored token
+      // still gives the size at which the ordinary map-edge readouts fit.
+      const reflow = narrow.matches && parseFloat(style.fontSize) > 1.4 * parseFloat(style.getPropertyValue('--type-small'));
+      const changed = reflow !== document.body.hasAttribute('data-air-reflow');
+      document.body.toggleAttribute('data-air-reflow', reflow);
+      if (reflow && document.body.dataset.lens === 'air') {
+        document.body.style.setProperty('--air-evidence-width', Math.ceil(summary.getBoundingClientRect().width) + 'px');
+        const observation = document.querySelector('#atlas-observation-hud summary');
+        const top = Math.max(...[summary, layers, sources, observation].filter(node => node?.checkVisibility())
+          .map(node => node.getBoundingClientRect().bottom));
+        document.body.style.setProperty('--air-evidence-top', Math.ceil(top + 4) + 'px');
+        document.body.style.setProperty('--air-evidence-bottom', Math.ceil(innerHeight - quick.getBoundingClientRect().top + 4) + 'px');
+      }
+      if (changed) window.dispatchEvent(new Event('atlas:air-reflow'));
+    }
+    const observer = new ResizeObserver(fitAirEvidence);
+    for (const node of [summary, quick, layers, sources, document.getElementById('atlas-observation-hud')]) {
+      if (node) observer.observe(node);
+    }
+    const activeAir = () => document.body.hasAttribute('data-air-reflow') && document.body.dataset.lens === 'air';
+    document.addEventListener('toggle', ({ target }) => {
+      if (!activeAir() || !target.open) return;
+      const drawers = [evidence, quick?.querySelector('details'), layers?.parentElement, sources?.parentElement,
+        document.querySelector('#atlas-observation-hud details')];
+      if (!drawers.includes(target)) return;
+      for (const sibling of drawers) if (sibling && sibling !== target) sibling.open = false;
+      fitAirEvidence();
+    }, true);
+    narrow.addEventListener('change', fitAirEvidence);
+    new MutationObserver(fitAirEvidence).observe(document.body, { attributes:true, attributeFilter:['data-lens'] });
   }
 })();

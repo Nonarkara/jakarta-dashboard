@@ -65,7 +65,11 @@ const MUTANTS = [
     name: 'the water lens falls through to the static reference (the shipped false claim)',
     file: 'public/water-traffic.js',
     edits: [{
-      from: "    if(refusal){if(token!==epoch)return;measure.replaceChildren();measure.append(el('p',refusalMessage(refusal.retryAfterSeconds,t),'note'));return;}\n",
+      from: `      if (isRefusalError(error)) {
+        measure.replaceChildren(el('p',refusalMessage(error.retryAfterSeconds,t),'note'));
+        return;
+      }
+`,
       to: '',
     }],
     expect: /AssertionError/,

@@ -221,6 +221,20 @@ const coverageText = textOf(body());
 assert.match(coverageText, /Jakarta Satu monitoring network/, 'coverage states its source');
 assert.match(coverageText, /floodgates not placed by borough/i, 'an unplaced inventory is said out loud, not shown as zero');
 assert.doesNotMatch(coverageText, /\b0 floodgates\b/i, 'no floodgate zero is published');
+const rainFile='/data/jakarta-v1/arr.geojson';
+const rainInventory=feeds[rainFile];
+feeds[rainFile] = {...rainInventory,features:{}};
+await pick('coverage')();
+await settle();
+const partialStations=map.getSource('insight-stations').data.features;
+assert.ok(partialStations.some(f=>f.properties.__kind===0),'water-level sibling remains mapped');
+assert.ok(partialStations.some(f=>f.properties.__kind===2),'pump sibling remains mapped');
+assert.equal(partialStations.some(f=>f.properties.__kind===1),false);
+assert.match(textOf(body()),/Map inventory unavailable: arr/);
+feeds[rainFile]=rainInventory;
+await pick('coverage')();
+await settle();
+assert.ok(map.getSource('insight-stations').data.features.some(f=>f.properties.__kind===1),'re-entry restores rain gauge inventory');
 // Theme changes must refresh the live legend: a stale panel would keep the old
 // palette's evidence. Corrupt the body, fire the theme event, demand a rebuild.
 const staleMarker = element('span');

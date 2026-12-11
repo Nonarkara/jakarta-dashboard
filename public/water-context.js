@@ -1,3 +1,4 @@
+import {isRefusalError,refusalMessage} from './refusal.js';
 import {waterOverlayAnchor} from './water-layer-order.js';
 // Independent water context: coastal forecasts and historical land cover never become hydraulics.
 const WORLD_BOUNDS=[106.65,-6.4,107,-6.08];
@@ -6,7 +7,7 @@ export function validCoastal(data,now=Date.now()){
   data.station?.code==='XJ001'&&Number.isFinite(data.station.lng)&&Number.isFinite(data.station.lat)&&
   data.station.lng>=106.7&&data.station.lng<=107&&data.station.lat>=-6.3&&data.station.lat<=-6&&
   Number.isFinite(Date.parse(data.issuedAt))&&Number.isFinite(Date.parse(data.validFrom))&&Number.isFinite(Date.parse(data.validTo))&&
-  Array.isArray(data.points)&&data.points.length>0&&data.points.length<=96&&data.points.every(p=>Number.isFinite(Date.parse(p.validAt))&&Date.parse(p.validAt)>=Date.parse(data.validFrom)&&Date.parse(p.validAt)<Date.parse(data.validTo)&&Number.isFinite(p.tideM)&&p.tideM>=-20&&p.tideM<=20);
+  Array.isArray(data.points)&&data.points.length>0&&data.points.length<=96&&data.points.every(p=>Number.isFinite(Date.parse(p?.validAt))&&Date.parse(p?.validAt)>=Date.parse(data.validFrom)&&Date.parse(p?.validAt)<Date.parse(data.validTo)&&Number.isFinite(p.tideM)&&p.tideM>=-20&&p.tideM<=20);
 }
 export function validLandCover(d){
  return d?.schema===1&&d.tier==='satellite-classification-reference'&&d.periodStart==='2021-01-01T00:00:00Z'&&Array.isArray(d.bounds)&&d.bounds.length===4&&
@@ -30,7 +31,16 @@ export function createWaterContext(map,{text:t,get,isCurrent,buildTag}){
  async function coastal(parent){
   parent.replaceChildren(el('p',t('Loading coastal forecast…','Memuat prakiraan pesisir…')));
   try{
-   const d=await get('/api/atlas/coastal');if(!isCurrent())return;if(!validCoastal(d))throw Error('coastal contract');
+   const d=await get('/api/atlas/coastal');
+   if(!isCurrent())return;
+   if (d?.contract === 'coastal-v1' && d.stale === true && Number.isFinite(Date.parse(d.validTo))) {
+    parent.replaceChildren();
+    note(parent,'The BMKG coastal forecast is stale.','Prakiraan pesisir BMKG kedaluwarsa.');
+    parent.append(el('p',t('Published validity ended ','Masa berlaku yang diterbitkan berakhir ')+time(d.validTo)));
+    retry(parent,()=>coastal(parent));
+    return;
+   }
+   if(!validCoastal(d))throw Error('coastal contract');
    parent.replaceChildren();parent.append(el('h3',d.station.name));
    parent.append(el('p',d.station.lat.toFixed(5)+', '+d.station.lng.toFixed(5)+' · WGS84'));parent.children[parent.children.length-1].className='network-location';
    note(parent,'BMKG official forecast · metres · vertical datum not published. Keep separate from local river-gauge levels. Waves are not added to tide.','Prakiraan resmi BMKG · meter · datum vertikal tidak dipublikasikan. Terpisah dari tinggi pos sungai setempat. Gelombang tidak ditambahkan pada pasang surut.');
@@ -42,7 +52,14 @@ export function createWaterContext(map,{text:t,get,isCurrent,buildTag}){
    const head=el('thead'),hr=el('tr');for(const x of [t('Forecast time','Waktu prakiraan'),t('Tide · m','Pasang surut · m'),t('Waves · m','Gelombang · m')]){const th=el('th',x);th.scope='col';hr.append(th);}head.append(hr);table.append(head);
    const body=el('tbody');for(const p of d.points){const row=el('tr');for(const value of [time(p.validAt),num(p.tideM),num(p.waveHeightM)])row.append(el('td',value));body.append(row);}table.append(body);parent.append(table);
    link(parent,'BMKG','https://maritim.bmkg.go.id/cuaca/pelabuhan/pelabuhan-tanjung-priok');link(parent,t('API documentation','Dokumentasi API'),'https://maritim.bmkg.go.id/apidoc');
-  }catch{if(!isCurrent())return;parent.replaceChildren();note(parent,'Coastal forecast unavailable. No zero tide or flood boundary is assumed.','Prakiraan pesisir tidak tersedia. Tidak diasumsikan pasang surut nol atau batas banjir.');retry(parent,()=>coastal(parent));}
+  }catch(error){
+   if(!isCurrent())return;
+   parent.replaceChildren();
+   if (isRefusalError(error)) parent.append(el('p',refusalMessage(error.retryAfterSeconds,t)));
+   else note(parent,'Coastal forecast unavailable. No zero tide or flood boundary is assumed.','Prakiraan pesisir tidak tersedia. Tidak diasumsikan pasang surut nol atau batas banjir.');
+   retry(parent,()=>coastal(parent));
+   link(parent,'BMKG','https://maritim.bmkg.go.id/cuaca/pelabuhan/pelabuhan-tanjung-priok');
+  }
  }
  async function landCover(parent){
   parent.replaceChildren(el('p',t('Loading 2021 land-cover reference…','Memuat referensi tutupan lahan 2021…')));

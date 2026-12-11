@@ -40,3 +40,73 @@ export async function auditWindClearance(browser, base) {
     await context.close();
   }
 }
+
+export async function auditWindTextReflow(browser, base) {
+  for (const lang of ['id', 'en']) {
+    const context = await browser.newContext({ viewport:{width:320,height:568}, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
+    const page = await context.newPage();
+    const checkedAt = new Date().toISOString();
+    const hour = new Date(Math.floor(Date.now()/3600000)*3600000).toISOString();
+    const hours = [hour];
+    await page.route('**/api/atlas/wind-field*', route => route.fulfill({json:{
+      available:true, contract:'wind-field-v1', checkedAt, hours, cellCount:1, requestedPoints:1, spacingKm:8,
+      cells:[{lat:-6.2,lng:106.8,hours:[{validAt:hour,windMs:3,windFromDeg:170}]}],
+    }}));
+    try {
+      await page.goto(base+'/atlas?lens=air&lang='+lang, {waitUntil:'domcontentloaded'});
+      const compass = page.locator('#wind-compass');
+      await compass.waitFor({state:'visible'});
+      const enlarged = await page.addStyleTag({content:'html,body { -webkit-text-size-adjust:200% !important; text-size-adjust:200% !important; }'});
+      await page.waitForFunction(() => document.body.hasAttribute('data-air-reflow'));
+      for (const viewport of [{width:320,height:568},{width:390,height:844}]) {
+        await page.setViewportSize(viewport);
+        await page.waitForFunction(() => {
+          const selected = document.querySelector('.atlas-lenses [aria-pressed="true"]')?.getBoundingClientRect();
+          const evidence = document.querySelector('#atlas-lens-evidence > summary').getBoundingClientRect();
+          const strip = document.querySelector('.atlas-lenses').getBoundingClientRect();
+          return selected && selected.left >= evidence.right-1 && selected.right <= strip.right+1;
+        });
+        const summary = page.locator('#atlas-lens-evidence > summary');
+        const quick = page.locator('.atlas-quick-details > summary');
+        await summary.tap();
+        await page.locator('#wind-field-section #wind-compass').waitFor({state:'visible'});
+        const fits = await page.evaluate(() => {
+          const rect = selector => document.querySelector(selector).getBoundingClientRect();
+          const panel = rect('.atlas-lens-popup');
+          const scale = document.querySelector('.maplibregl-ctrl-scale');
+          return (!scale || rect('#atlas-areas').bottom <= scale.getBoundingClientRect().top) &&
+            panel.top >= rect('.atlas-layers summary').bottom &&
+            panel.bottom <= rect('#atlas-areas').top && panel.width <= innerWidth &&
+            document.documentElement.scrollWidth <= innerWidth;
+        });
+        assert.ok(fits, 'evidence sits between the map controls and Quick jump');
+        await compass.scrollIntoViewIfNeeded();
+        assert.match(await compass.textContent(), /WIB/);
+        assert.match(await page.locator('#wind-field-section #wind-not-pollution-chip').textContent(), /not pollution|bukan pencemaran/);
+        if (viewport.width === 320) {
+          const originalOccludes = await page.evaluate(() => {
+            document.body.removeAttribute('data-air-reflow');
+            window.dispatchEvent(new Event('atlas:air-reflow'));
+            const box = document.querySelector('#wind-compass').getBoundingClientRect();
+            const quick = document.querySelector('.atlas-quick-details > summary').getBoundingClientRect();
+            const occludes = Math.min(box.right,quick.right)>Math.max(box.left,quick.left) && Math.min(box.bottom,quick.bottom)>Math.max(box.top,quick.top);
+            document.body.setAttribute('data-air-reflow','');
+            window.dispatchEvent(new Event('atlas:air-reflow'));
+            return occludes;
+          });
+          assert.ok(originalOccludes, 'restoring the floating compass reproduces the enlarged-text defect');
+        }
+        await quick.tap();
+        await page.waitForFunction(() => document.querySelector('.atlas-quick-details').open && !document.querySelector('#atlas-lens-evidence').open);
+        await quick.tap();
+        await page.waitForFunction(() => !document.querySelector('.atlas-quick-details').open);
+      }
+      await enlarged.evaluate(el=>el.remove());
+      await page.waitForFunction(() => !document.body.hasAttribute('data-air-reflow') &&
+        document.querySelector('.atlas-map-wrap > #wind-compass'));
+      console.log('PASS 200% Air evidence, Quick jump and normal layout restoration',lang);
+    } finally {
+      await context.close();
+    }
+  }
+}

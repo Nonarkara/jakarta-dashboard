@@ -2088,8 +2088,25 @@ async function loadStationGeometry(request) {
   const files = ['awlr', 'arr', 'pumps'];
   const parts = await Promise.all(files.map(f => fetch(insightAsset(f), { headers: { accept: 'application/json' } }).then(readStatic).catch(() => null)));
   if (request !== lensRequest) return false;
-  stationGeometryState = files.filter((file, i) => !parts[i]?.features);
-  const data = { type: 'FeatureCollection', features: parts.flatMap((part, i) => (part?.features ? part.features.map(f => ({ ...f, properties: { ...f.properties, __kind: i < 2 ? i : ({'Pompa':2,'Pintu Air':3,'Waduk & Embung':4}[f.properties.kind] ?? 5) } })) : [])) };
+  const stationPoint = feature => {
+    const coordinates = feature?.geometry?.coordinates;
+    return feature?.type === 'Feature' && feature.geometry?.type === 'Point' && feature.properties
+      && Array.isArray(coordinates) && coordinates.length === 2 && coordinates.every(Number.isFinite)
+      && coordinates[0] >= 105 && coordinates[0] <= 108 && coordinates[1] >= -8 && coordinates[1] <= -5;
+  };
+  stationGeometryState = [];
+  const features = parts.flatMap((part, i) => {
+    if (part?.type !== 'FeatureCollection' || !Array.isArray(part.features)) {
+      stationGeometryState.push(files[i]);
+      return [];
+    }
+    const accepted = part.features.filter(stationPoint);
+    if (accepted.length !== part.features.length) stationGeometryState.push(files[i]);
+    return accepted.map(f => ({ ...f, properties: { ...f.properties,
+      __kind: i < 2 ? i : ({'Pompa':2,'Pintu Air':3,'Waduk & Embung':4}[f.properties.kind] ?? 5),
+    } }));
+  });
+  const data = { type: 'FeatureCollection', features };
   const theme = mapTheme();
   dropInsightLayer('insight-stations');
   mapInstance.addSource('insight-stations', { type: 'geojson', data });
