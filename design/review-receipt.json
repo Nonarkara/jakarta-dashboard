@@ -1,11 +1,12 @@
 {
-  "uiFingerprint": "009a72a4f9d2adb870db0137b2fd35c490e5a275db15047ee6bc91647ffcac6a",
+  "uiFingerprint": "fd62ae193c77c2d3af5118e1d8f07f53be254b0c2b6484e13c81607381e0f24f",
   "auditor": "Codex Astra",
   "reviewer": "Codex Astra",
   "builder": "Codex Sol",
   "verdict": "PASS",
-  "scope": "Deferred dashboard reference assets and imagery loading, unavailable and recovery states",
+  "scope": "Deferred dashboard reference assets, imagery loading, unavailable and recovery states, and Air lens control clearance at normal text size",
   "url": "http://127.0.0.1:8978/",
+  "airLensUrl": "http://127.0.0.1:8981/atlas?lens=air&lang=id",
   "widths": [
     320,
     390,
@@ -33,18 +34,26 @@
       "status": "verified",
       "id": "IF-01",
       "note": "The real iframe remains present while reference assets defer until the relevant disclosure or export."
+    },
+    {
+      "status": "closed",
+      "id": "SP-04",
+      "note": "At normal text size, restoring the old offsets reproduced a 39.6 × 13 px overlap on Indonesian Quick jump at 320 × 568. The revised wind chip ends at y=488 and Quick jump starts at y=491 in Indonesian and y=511 in English."
     }
   ],
   "verified": [
     "Independent browser passes for all sixteen lenses at 390 px Indonesian and 1440 px English.",
-    "The nine dialogs passed across the five width and theme cases. Independent checks confirmed on-demand ISPU, civic and transit data and working evidence export."
+    "The nine dialogs passed across the five width and theme cases. Independent checks confirmed on-demand ISPU, civic and transit data and working evidence export.",
+    "Reviewed Air screenshots with a controlled wind response. At 320 and 390 px, all five settled hit points reached Quick jump and clicks opened it in both languages. At 390 px the gap was 7 px.",
+    "At every width from 341 to 344 px the open evidence panel cleared the compass by 14 px in Indonesian and 22 px in English. The controls also cleared at 340, 345, 360, 379, 380 and 381 px."
   ],
   "keptOnPurpose": [
     "Established map column grid and type scale."
   ],
   "unverified": [
     "Imagery fixtures verify source metadata and recovery. Live raster pixels and the full expanded geometry sweep were outside the independent review.",
-    "The inherited wide Warnings dialog remains a compactness follow-up."
+    "The inherited wide Warnings dialog remains a compactness follow-up.",
+    "Open at 200% mobile text. The expanded Air panel, compass and Quick jump overlap in both languages at 320 and 390 px. At 320 px the center and both upper hit points failed with both the previous and revised offsets."
   ],
   "tools": {
     "browser": "Chromium through Playwright"
