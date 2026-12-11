@@ -12,6 +12,12 @@
 
 The configured tests distinguish equivalent states at their shared caller. A full cell-by-cell scripted matrix across the remaining forecast, observation, static inventory and controller paths remains open.
 
+## Narrow Air lens
+
+In the Indonesian 320 px case the previous wind note overlapped Quick jump by 40 × 13 px. The revised offsets clear the wrapped controls, and the rendered check reinstates the previous offsets to verify the overlap is detected. At 341–344 px the evidence panel now leaves room for the wrapped compass.
+
+At 200% mobile text the expanded Air evidence, compass and Quick jump can still overlap at very narrow widths. The general enlarged-text audit covers separate atlas and dashboard journeys.
+
 ## First map frame and startup transfer
 
 Three cold Chromium runs per build at 390 × 844 used 150 ms latency and 800,000 bytes/s download. Both local route servers used real PMTiles ranges from the public host, simulated provider outages and the same viewport. The first frame measurement required a visible atlas canvas and hidden loading veil.
