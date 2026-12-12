@@ -9,6 +9,7 @@
 | Dashboard dialogs | All nine dialogs open and close by keyboard in both languages at five widths across three themes. Civic reference retries after an outage and distinguishes empty data. A delayed Transit response leaves the active Civic dialog and map alone. |
 | City watch, haze and Research | The refusal-session audit exercises shared refusals, independent sources and recovery. |
 | CAMS and 10 m wind | Malformed and empty CAMS envelopes, invalid rows, refusal, outage and recovery. Independent wind stays visible while CAMS fails. |
+| Rain pressure grid | Failed controller download, fresh model response with malformed hours, and delayed model response after switching to Radar. The pressure layer offers a retry. An independently valid zero-rain point stays readable and a subsequent valid pressure field renders with its WIB time. |
 | Priok coastal forecast | Refusal with retry interval, dated stale envelope, transport outage, valid zero tide and missing wave height. Recovery runs through the visible retry button. |
 | Monitoring inventory and gauges | A malformed rain-gauge file leaves water-level stations and pumps mapped. Re-entering restores the repaired file. Malformed measurements and reference lists settle without a zero-count claim. |
 | Atlas layout | The geometry instrument sweeps all 16 lens deep links in both languages. A missing or veiled canvas marks the measurement unverified. |
@@ -21,7 +22,19 @@ In the Indonesian 320 px case the previous wind note overlapped Quick jump by 40
 
 At 200% mobile text at 320 and 390 px, the Air compass and its qualification now sit in the evidence scroll. The panel stays between the upper map controls and Quick jump. Quick jump clears the scale, and resizing reveals the selected lens again. Both languages passed real taps, source text and restoration to the ordinary map-edge layout. Returning the compass to its previous location reproduces the overlap.
 
-The independent review found residual clipping in the separate Observation label at 320 px with doubled text and a scale overlap at 1024 px with doubled text. BMKG challenged direct requests to the coastal JSON on the independent probe. Controlled tests establish application behavior when that feed is unavailable and when it recovers.
+The follow-up reproduced the Observation label clipping with Air evidence open
+at 320 × 568 and the 22 px Quick jump overlap with the scale at 1024 × 820,
+both at doubled text. The Air evidence panel already begins below Observation
+at enlarged text, so the Observation control now uses its ordinary width in
+that state. Quick jump reads the height of the scale's dock. The browser audit
+checks both languages at 320, 390, 1024 and 1440 px, restores the original rules
+to reproduce both faults, and exercises the controls with touch and keyboard.
+
+The pressure check uses controlled provider responses and opens the real Rain
+lens in both languages. The remaining provider matrix and live raster-pixel
+coverage stay open. BMKG challenged direct requests to the coastal JSON on the
+independent probe. Controlled tests establish application behavior when that
+feed is unavailable and when it recovers.
 
 ## First map frame and startup transfer
 

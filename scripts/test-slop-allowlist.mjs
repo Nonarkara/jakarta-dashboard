@@ -104,13 +104,8 @@ assert.equal(otherVoid.kept.length, 1,
 assert.equal(suppress([voidFinding], '/research', []).kept.length, 1,
   'an empty allowlist suppresses nothing');
 
-// ── the width narrowing, on the real MP-01 row ───────────────────────────────
-//
-// The dashboard's map is 58% at 1440 and 90% at 390. Only the first is a
-// decision, so the row carries a viewport — and a row that ignored it would
-// swallow a phone regression along with the laptop composition.
-// The 58% exception was withdrawn (the map is the hero). The narrowing rules
-// are still proven, on a fixture row, and no real MP-01 row may come back.
+// The owner withdrew the December 7 map allowance. A synthetic row still
+// exercises the generic route, viewport and numeric evidence restrictions.
 assert.equal(allowlist.entries.filter((e) => e.pattern === 'MP-01').length, 0,
   'no allowance may shrink the hero map below its floor');
 const mapRow = { pattern: 'MP-01', route: '/', viewport: 1440, evidenceMin: { visibleSharePct: 58 }, expires: '2999-01-01' };
@@ -118,6 +113,8 @@ const mapFinding = {
   pattern: 'MP-01', severity: 'S1', selector: '#city-map #atlas-map',
   evidence: { visibleSharePct: 58, frameSharePct: 62 },
 };
+assert.equal(suppress([mapFinding], '/', allowlist.entries, 1440).kept.length, 1,
+  'production reports a measured 58% map share at 1440');
 assert.equal(suppress([mapFinding], '/', [mapRow], 1440).kept.length, 0,
   'the 1440 map share is suppressed');
 assert.equal(suppress([mapFinding], '/', [mapRow], 390).kept.length, 1,

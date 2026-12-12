@@ -1909,6 +1909,7 @@ window.addEventListener('atlas:language', function () {
   const toolbar = document.getElementById('atlas-environment');
   const watch = document.getElementById('atlas-watch');
   const viewport = document.querySelector('.atlas-map-wrap');
+  const scaleDock = viewport?.querySelector('.maplibregl-ctrl-bottom-left');
   const viewportSize = () => { const rect=viewport?.getBoundingClientRect(); return rect?rect.width+'×'+rect.height:''; };
   if (mapInstance) mapInstance.resize();
   let lastViewportSize=viewportSize();
@@ -1917,6 +1918,7 @@ window.addEventListener('atlas:language', function () {
     if (toolbar) document.documentElement.style.setProperty('--atlas-toolbar-height', toolbar.getBoundingClientRect().height + 'px');
     if (viewport) document.documentElement.style.setProperty('--atlas-map-top', viewport.getBoundingClientRect().top + 'px');
     if (watch) document.documentElement.style.setProperty('--atlas-watch-height', watch.getBoundingClientRect().height + 'px');
+    if (scaleDock) viewport.style.setProperty('--atlas-scale-clearance', Math.ceil(scaleDock.getBoundingClientRect().height) + 'px');
     const nextSize=viewportSize();
     if (mapInstance && nextSize!==lastViewportSize) { mapInstance.resize();lastViewportSize=nextSize; }
     if (header) postMsg('layout', { headerHeight: header.getBoundingClientRect().height });
@@ -1925,6 +1927,7 @@ window.addEventListener('atlas:language', function () {
   if (toolbar) observer.observe(toolbar);
   if (watch) observer.observe(watch);
   if (viewport) observer.observe(viewport);
+  if (scaleDock) observer.observe(scaleDock);
 })();
 
 // ── Insight lenses ──────────────────────────────────────────────────────────
@@ -1978,13 +1981,58 @@ async function loadHazeTransport() {
   return hazeTransportPending;
 }
 let synopticController = null, synopticPending = null;
+let synopticAttempts = 0, synopticLoadFailed = false;
 async function loadSynoptic() {
   if (synopticController) return synopticController;
-  if (!synopticPending) synopticPending = import('./synoptic.js?v=' + encodeURIComponent(ATLAS_BUILD_TAG))
-    .then(module => loadFlow().then(flow => { synopticController = module.createSynoptic(mapInstance, {text:lensText,active:()=>activeLens,buildTag:ATLAS_BUILD_TAG,flow}); return synopticController; }))
-    .finally(() => { synopticPending = null; });
+  if (!synopticPending) {
+    // The browser can retain a failed module import for the life of the page.
+    const retry = synopticAttempts ? '&retry=' + synopticAttempts : '';
+    synopticAttempts++;
+    synopticPending = import('./synoptic.js?v=' + encodeURIComponent(ATLAS_BUILD_TAG) + retry)
+      .then(async module => {
+        const flow = await loadFlow();
+        synopticController = module.createSynoptic(mapInstance, {text:lensText,active:()=>activeLens,buildTag:ATLAS_BUILD_TAG,flow});
+        return synopticController;
+      })
+      .finally(() => { synopticPending = null; });
+  }
   return synopticPending;
 }
+async function showSynoptic(request) {
+  synopticLoadFailed = false;
+  try {
+    const controller = await loadSynoptic();
+    if (request === lensRequest) controller.show(document.getElementById('atlas-lens-body'));
+  } catch {
+    if (request !== lensRequest) return;
+    synopticLoadFailed = true;
+    renderLensEvidence();
+  }
+}
+
+function renderSynopticEvidence(body) {
+  if (synopticController && !synopticLoadFailed) {
+    synopticController.render(body);
+    return;
+  }
+  const note = document.createElement('p');
+  note.setAttribute('role', 'status');
+  note.textContent = synopticLoadFailed
+    ? lensText('The pressure layer could not load.', 'Lapisan tekanan gagal dimuat.')
+    : lensText('Loading the pressure model…', 'Memuat model tekanan…');
+  body.append(note);
+  if (!synopticLoadFailed) return;
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = lensText('Retry pressure layer', 'Coba lagi lapisan tekanan');
+  retry.addEventListener('click', () => {
+    document.querySelector('#atlas-lens-evidence > summary')?.focus();
+    void showSynoptic(lensRequest);
+    renderLensEvidence();
+  });
+  body.append(retry);
+}
+
 let airTimelineController = null, airTimelinePending = null;
 async function loadAirTimeline() {
   if (airTimelineController) return airTimelineController;
@@ -2493,7 +2541,7 @@ function renderLensEvidence() {
       if (greenSpaceController) greenSpaceController.render(body);
       if (greenShapesMissing) { const note = document.createElement('p'); note.textContent = lensText('The published green-space polygons could not be loaded; none are drawn.', 'Poligon ruang hijau yang dipublikasikan gagal dimuat; tidak ada yang digambar.'); body.prepend(note); }
     }
-    else if (activeLens === 'coverage') { renderCoveragePanel(insightData); if (synopticController) synopticController.render(document.getElementById('atlas-lens-body')); }
+    else if (activeLens === 'coverage') { renderCoveragePanel(insightData); renderSynopticEvidence(body); }
     else renderConfidencePanel(insightData, buildingShare);
     return;
   }
@@ -2524,8 +2572,7 @@ function renderLensEvidence() {
     body.append(stack);
     // Repaint-safe: this branch runs after body.replaceChildren(), so the
     // synoptic panel is re-rendered here or it disappears on every repaint.
-    if (synopticController) synopticController.render(body);
-    else body.append(document.createTextNode(lensText('Loading the pressure model…', 'Memuat model tekanan…')));
+    renderSynopticEvidence(body);
     for (const p of rainfallData?.points || []) {
       const button = document.createElement('button'); button.type = 'button';
       button.textContent = (uiLanguage() === 'id' ? p.name_id : p.name) + ' · ' + (Number.isFinite(p.next24hMm) ? fmtNum(p.next24hMm, 1) + ' mm / 24 h' : lensText('Unavailable', 'Tidak tersedia'));
@@ -2565,6 +2612,7 @@ async function selectCityLens(lens, { moveCamera = true } = {}) {
   windFieldController?.clear();
   hazeTransportController?.clear();
   synopticController?.clear();
+  synopticLoadFailed = false;
   greenSpaceController?.clear();
   flowCanvas?.setField(null);
   ['water-scenario-labels', 'water-scenario-route', 'water-scenario-front', 'water-scenario-stations'].forEach(dropInsightLayer);
@@ -2597,8 +2645,7 @@ async function selectCityLens(lens, { moveCamera = true } = {}) {
     // arrived, so the lens showed no points at all. Repaint now that they are
     // in, and the synoptic slot is rebuilt inside the same pass.
     renderLensEvidence();
-    try { const controller = await loadSynoptic(); if (request !== lensRequest) return; controller.show(document.getElementById('atlas-lens-body')); }
-    catch { if (request === lensRequest) { /* the synoptic panel reports its own failure; the point list below still renders */ } }
+    await showSynoptic(request);
     if (request !== lensRequest) return;
     setLayerVisible('rain-model-samples', true);
     // The synoptic panel carries the grid spacing, the low's pressure and its
@@ -2687,8 +2734,7 @@ async function selectCityLens(lens, { moveCamera = true } = {}) {
     // half of this lens. Both are cached fetches shared with the rain lens.
     await refreshRainfall(false);
     if (request !== lensRequest) return;
-    try { const controller = await loadSynoptic(); if (request !== lensRequest) return; controller.show(document.getElementById('atlas-lens-body')); }
-    catch { /* the panel reports its own failure; the inventory below still renders */ }
+    await showSynoptic(request);
     if (request !== lensRequest) return;
     openLensEvidenceOnDesktop();
     mapInstance.flyTo({center:[106.83,-6.20], zoom:9.6, pitch:0, bearing:0});

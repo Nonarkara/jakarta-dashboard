@@ -636,7 +636,7 @@ carries `div#figures` — not by route, so a hole on that page that is not the
 figure grid still reports; `scripts/slop-suppress.mjs` exists so that rule can be
 falsified without a browser.
 
-**The 58% map share is now a declared budget, not an open finding.** The owner's
+**December 7 decision, superseded on December 10.** The map share at 1440 was accepted for this build. The later map-first decision restored the 60% visible-map floor and removed the exception. The owner's
 ruling was to keep it, so it is recorded the way every other deliberate choice in
 this repo is recorded: a line in `STYLE.md` that says what the composition is and
 why, and an allowlist row that quotes that line verbatim. What makes this one

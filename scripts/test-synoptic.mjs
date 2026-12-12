@@ -216,7 +216,7 @@ assert.match(app, /rain:'radar'/, 'the rain lens opens on radar, the instrument 
 assert.match(app, /synopticController\?\.clear\(\)/, 'the layer is cleared when the lens changes');
 // The repaint path: renderLensEvidence() calls body.replaceChildren(), so a
 // panel that is only built in selectCityLens vanishes on every repaint.
-assert.match(app, /if \(synopticController\) synopticController\.render\(body\);/,
+assert.match(app, /renderSynopticEvidence\(body\);/,
   'the synoptic panel repaints from renderLensEvidence, not only from selectCityLens');
 assert.match(app, /lens === 'rain' \? 5/, 'the rain lens may zoom out far enough to hold a weather system');
 // refreshRainfall() does not repaint, so without a second pass the five points
@@ -233,7 +233,7 @@ assert.ok(rainBranch.length > 200, 'the rain branch was located');
 // in the branch matches those instead and passes even when this one is gone.
 const between = rainBranch.slice(
   rainBranch.indexOf('await refreshRainfall(false)'),
-  rainBranch.indexOf('await loadSynoptic()'));
+  rainBranch.indexOf('await showSynoptic(request)'));
 assert.ok(between.length > 0, 'the rainfall-to-synoptic span was located');
 assert.ok(between.includes('renderLensEvidence();'),
   'the rain lens repaints after the forecast points arrive, before the synoptic slot is built');
@@ -483,7 +483,7 @@ assert.match(cov, /deep convection shows as cold tops before any gauge sees rain
 assert.match(cov, /Sees water where no station is published/, 'the satellite water row is about the gap in the network');
 // The coverage lens must load the module and open its panel.
 const covBranch = app.slice(app.indexOf("} else if (lens === 'coverage') {"), app.indexOf("} else if (lens === 'night')"));
-assert.ok(covBranch.includes('loadSynoptic()'), 'the flood lens loads the pressure field');
+assert.ok(covBranch.includes('await showSynoptic(request)'), 'the flood lens loads the pressure field');
 assert.ok(covBranch.includes('refreshRainfall(false)'), 'the flood lens loads the 24 h forecast');
 assert.ok(covBranch.includes('openLensEvidenceOnDesktop()'), 'the flood lens opens its evidence panel on desktop');
 assert.match(app, /night:'night-lights',rain:'radar',coverage:'radar'/, 'the flood lens opens on radar, not on nothing');

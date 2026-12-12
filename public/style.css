@@ -529,7 +529,7 @@ button:active { transform: scale(0.97); }
 }
 
 .maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
-.atlas-quick { bottom: 30px; }
+.atlas-quick { bottom: max(30px, var(--atlas-scale-clearance, 0px)); }
 
 /* One batik palette, three reading conditions. Geographic signals keep their meaning. */
 .atlas-theme-control { display: flex; align-items: center; gap: 8px; font-size: var(--type-caption); color: var(--ink); }

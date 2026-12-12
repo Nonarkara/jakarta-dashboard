@@ -979,7 +979,7 @@ body.atlas-workbench .atlas-page-tools { align-items:stretch; }
    and once I narrowed the card the marker wrapped onto its own line above the
    word. It is a chip: marker and label on one line, label plus padding. */
 @media (max-width: 700px) {
-  .atlas-hud-details > summary { display:flex; align-items:center; gap:6px; min-height:32px; padding:4px 8px; white-space:nowrap; }
+  .atlas-hud-details > summary { display:flex; align-items:center; gap:6px; min-height:32px; padding:4px 8px; overflow-wrap:anywhere; }
 }
 
 /* "Play wind field" and "Now" (and the green lens's mode buttons) sit in a flex
@@ -1068,7 +1068,14 @@ body.atlas-workbench .atlas-lens-popup:has(details[open] > .polder-budget) { wid
 }
 /* At enlarged mobile text, the Air readouts share the evidence scroll and
    keep the lower map actions clear. The measured edges follow wrapped labels. */
-body.atlas-workbench[data-lens="air"][data-air-reflow] .atlas-quick { bottom:52px; }
+body.atlas-workbench[data-lens="air"][data-air-reflow] .atlas-quick {
+  bottom:max(52px, var(--atlas-scale-clearance, 0px));
+}
+/* The enlarged Air panel starts below Observation, so the label can use its
+   ordinary width while the panel is open. */
+body[data-lens="air"][data-air-reflow]:has(#atlas-lens-evidence[open]) .atlas-observation-hud {
+  max-width:44%;
+}
 body.atlas-workbench[data-lens="air"][data-air-reflow] #atlas-lens-evidence { align-self:stretch; }
 body.atlas-workbench[data-lens="air"][data-air-reflow] #atlas-lens-evidence > summary { height:100%; }
 body.atlas-workbench[data-lens="air"][data-air-reflow] .atlas-lenses > button[data-lens] {

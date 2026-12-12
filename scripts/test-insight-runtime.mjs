@@ -346,7 +346,7 @@ await (pick('green'))();await settle(30);assert.equal(context.__probe.buildingPa
 // Reading/drawer updates must not interrupt a camera flight through resize().
 let resizeCallback, viewportRect={width:1280,height:648};
 const sizingMap={resizes:0,moving:false,resize(){this.resizes++;this.moving=false;}};
-const sizingNode={getBoundingClientRect:()=>viewportRect};
+const sizingNode={getBoundingClientRect:()=>viewportRect,querySelector:()=>null};
 const sizingContext=vm.createContext({mapInstance:sizingMap,postMsg(){},document:{documentElement:{style:{setProperty(){}}},querySelector:()=>sizingNode,getElementById:()=>sizingNode},ResizeObserver:class{constructor(cb){resizeCallback=cb;}observe(){}}});
 const sizingStart=app.indexOf('(function sizeAtlasViewport()');
 vm.runInContext(app.slice(sizingStart,app.indexOf('// ── Insight lenses',sizingStart)),sizingContext);

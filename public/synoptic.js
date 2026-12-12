@@ -377,6 +377,17 @@ export function createSynoptic(map, { text: t, active, buildTag, flow }) {
     return host;
   }
 
+  function retryPressure(host, body) {
+    const retry = el('button', t('Retry pressure model', 'Coba lagi model tekanan'));
+    retry.type = 'button';
+    retry.addEventListener('click', () => {
+      show(body);
+      host.tabIndex = -1;
+      host.focus();
+    });
+    host.append(retry);
+  }
+
   function render(body) {
     if (!activeIsOneOf() || !body) return;
     // Every control redraws the map and then repaints the panel from the same
@@ -392,6 +403,7 @@ export function createSynoptic(map, { text: t, active, buildTag, flow }) {
     if (!data) { host.append(el('p', t('Loading the pressure model…', 'Memuat model tekanan…'), 'synoptic-note')); return; }
     if (!data.available) {
       host.append(el('p', t('The pressure model returned no usable field. No isobar is drawn and no low is implied.', 'Model tekanan tidak mengembalikan medan yang dapat dipakai. Tidak ada isobar yang digambar dan tidak ada rendah yang diasumsikan.'), 'synoptic-note'));
+      retryPressure(host, body);
       return;
     }
     // A stale envelope is not drawn at all. A fresh envelope that simply does
@@ -400,6 +412,7 @@ export function createSynoptic(map, { text: t, active, buildTag, flow }) {
     const refusal = state.admission && !state.admission.ok ? state.admission.reason : null;
     if (refusal && refusal !== 'no-current-hour') {
       host.append(el('p', admissionMessage(refusal, t), 'synoptic-note'));
+      retryPressure(host, body);
       return;
     }
     if (refusal === 'no-current-hour') {
@@ -509,10 +522,11 @@ export function createSynoptic(map, { text: t, active, buildTag, flow }) {
       .catch((error) => { if (isRefusalError(error)) throw error; return { available: false }; })
       .then((d) => {
         if (myEpoch !== epoch) return;
-        data = d;
+        const validHours = Array.isArray(d?.hours) && d.hours.length && d.hours.every(hour => Number.isFinite(Date.parse(hour)));
+        data = d?.available && validHours ? d : { available: false };
         // One admission rule, shared with every other live lens. A stale or
         // hour-less envelope is recorded with its reason and never drawn as now.
-        const admission = admitModel(d);
+        const admission = admitModel(data);
         state.admission = admission;
         state.index = admission.ok ? admission.index : Math.max(0, currentIndex());
         draw();
