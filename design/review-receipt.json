@@ -1,15 +1,17 @@
 {
-  "uiFingerprint": "5cb395b5e1f5fc12e86aa8a48b6652ff5797c86d2c8f7fcf0890d0254ebab1b7",
-  "auditor": "Codex Astra",
-  "reviewer": "Codex Astra",
-  "builder": "Codex Sol",
+  "uiFingerprint": "78e4e5065b497dc02e41de5e55a38c8eb3d8d1594964e0814f1edee94d76dd6f",
+  "auditor": "Codex Astra 6.2",
+  "reviewer": "Codex Astra 6.2",
+  "builder": "Codex Sol 6.2",
   "verdict": "PASS",
-  "scope": "Air evidence, selected lens after resize, phone map scale, Quick jump and provider recovery. Earlier dashboard and release checks below describe the previous review at 69733d4 and fcdde62.",
-  "url": "http://127.0.0.1:8983/atlas?lens=air",
-  "airLensUrl": "http://127.0.0.1:8983/atlas?lens=air&lang=id",
+  "candidateCommit": "3a28c36",
+  "date": "2026-12-12",
+  "scope": "Map-edge controls at ordinary and enlarged text, Rain and Coverage pressure-layer failure and recovery.",
+  "url": "http://127.0.0.1:9835/atlas",
   "widths": [
     320,
     390,
+    768,
     1024,
     1440
   ],
@@ -17,70 +19,95 @@
     "id",
     "en"
   ],
-  "date": "2026-12-11",
   "findings": [
     {
+      "id": "SP-04-observation-label",
       "status": "closed",
-      "id": "SP-04-air-reflow",
-      "note": "At 200% mobile text the active lens previously moved beyond the right edge on resize from 320 to 390 px. At 390 px it now spans x=152–311 in Indonesian and x=203–321 in English. The evidence trigger covers the full height of its wrapped row at 320 px."
+      "note": "At 320 × 568 and doubled mobile text, the full Observation label fits inside its control with Air evidence open. Restoring the previous CSS clipped 32.23 px in Indonesian and 28.91 px in English."
     },
     {
+      "id": "SP-04-map-scale",
       "status": "closed",
-      "id": "DQ-01",
-      "note": "Malformed date and tile arrays report unavailable, clear the HUD and allow successful retry."
+      "note": "At 1024 × 820 and doubled mobile text the Radar Quick jump and scale rectangles have zero intersection. The former bottom offset recreates 22 px of overlap in both languages."
     },
     {
+      "id": "DQ-01-pressure-evidence",
       "status": "closed",
-      "id": "AX-10",
-      "note": "Closing Transit before a route resolves leaves the next dialog and map selection alone."
-    },
-    {
-      "status": "verified",
-      "id": "IF-01",
-      "note": "The real iframe remains present while reference assets defer until the relevant disclosure or export."
-    },
-    {
-      "status": "closed",
-      "id": "SP-04",
-      "note": "At normal text size, restoring the old offsets reproduced a 39.6 × 13 px overlap on Indonesian Quick jump at 320 × 568. The revised wind chip ends at y=488 and Quick jump starts at y=491 in Indonesian and y=511 in English."
-    },
-    {
-      "status": "closed",
-      "id": "release-stamp-identity",
-      "note": "Recovery rejects a stamp mentioned only in the commit body, a wrong parent, an unexpected stamp path and a changed Worker configuration. Repeating an identical capture retains the evidence commit."
-    },
-    {
-      "status": "closed",
-      "id": "evidence-publication-guard",
-      "note": "An edge mismatch stops publication. A concurrent edit in the evidence directory survived the failed recovery."
+      "note": "A failed pressure module now names the failure and exposes a working retry. Malformed model hours leave independent zero-rainfall evidence readable. A late pressure response after leaving Rain leaves the active lens and its map layers alone."
     }
   ],
   "verified": [
-    "At 607c91f the only public change since the reviewed 4456899 was the English and Indonesian label for the published end of validity. The timestamp can still lie ahead when the issue is stale. The water context fixture passed.",
-    "On mobile Chrome with touch and a controlled wind response, the evidence label grew from 12 to 24 px. At 320 × 568 and 390 × 844 in both languages, tapping evidence exposed the scrollable compass and WIB reading. Tapping Quick jump closed evidence, and a second tap closed Quick jump. The scale remained legible below it. The map canvas matched the viewport width.",
-    "At 1024 × 820 the compass returned to the map. At 390 × 844 with normal text restored, the active lens remained visible and the label returned to 12 px.",
-    "Provider fixtures at 390 px Indonesian and 1440 px English verified malformed CAMS recovery with independent wind, a coastal refusal with a 47-second window, a stale edition without readings and retry to zero tide with unknown wave height.",
-    "Independent browser passes for all sixteen lenses at 390 px Indonesian and 1440 px English.",
-    "The nine dialogs passed across the five width and theme cases. Independent checks confirmed on-demand ISPU, civic and transit data and working evidence export.",
-    "Reviewed Air screenshots with a controlled wind response. At 320 and 390 px, all five settled hit points reached Quick jump and clicks opened it in both languages. At 390 px the gap was 7 px.",
-    "At every width from 341 to 344 px the open evidence panel cleared the compass by 14 px in Indonesian and 22 px in English. The controls also cleared at 340, 345, 360, 379, 380 and 381 px.",
-    "The public files in the rebased R3 candidate match the reviewed R2 tree at 69733d4.",
-    "The recovery, release snapshot and review receipt fixtures passed. The classifier accepted the actual Chrome startup failure and refused a mixed product and transport error log.",
-    "Intercepted fetches exercised three matching byte checks for each of 37 first-party page and runtime files and seven evidence files on each configured host."
+    "Captured the atlas in Chromium with mobile text adjustment and touch at 320 × 568, 390 × 844, 768 × 1024, 1024 × 820 and 1440 × 900, at 100% and 200%, in Indonesian and English. All 20 views reached a visible, full-width map canvas with the loading veil dismissed.",
+    "On phones, tapping Observation displayed the selected aerosol publisher and date. At every width Quick jump opened by touch and closed via Enter. The scale stayed clear. At wider sizes the Radar observation card displayed its publisher without a tap.",
+    "Reinstating the former mobile and tablet rules reproduced both defects. Removing the mutations restored the candidate behavior. Text size returned to its ordinary value after removing enlargement.",
+    "At 390 px in Indonesian and 1440 px in English the first module request failed. The visible retry fetched the controller again. Malformed pressure data yielded an actionable failure, and the point forecast still showed 0.0 mm in the active locale. A delayed response after switching to Radar left the original pressure layers absent. Returning to Rain displayed the recovered field with its WIB time.",
+    "An independent Coverage walkthrough at 1024 px in English exercised a failed module download, visible module retry, a 429 refusal with a one-second server interval, and re-entry after the interval. The recovered field displayed its WIB time and no page error occurred."
   ],
   "keptOnPurpose": [
-    "Established map column grid and type scale."
+    "The map stays the first visual entry. The compact edge controls and scrollable evidence panel follow the layout and enlarged-text rules in STYLE.md."
   ],
   "unverified": [
-    "At 320 × 568 with 200% text, the separate Observation control clips its label at the right edge when present. The Air evidence viewport can then be about 87 px tall. Scrolling is needed to read the direction and timestamp.",
-    "At 1024 × 820 with doubled mobile text, Quick jump still overlaps the map scale vertically by 22 px. This pass covers phone reflow and restoration of the wider compass placement.",
-    "Controlled provider responses do not establish current BMKG service availability. The full provider matrix and other browser engines remain outside this review.",
-    "Imagery fixtures verify source metadata and recovery. Live raster pixels and the full expanded geometry sweep were outside the independent review.",
-    "The inherited wide Warnings dialog remains a compactness follow-up.",
-    "R3 verification used temporary Git repositories and simulated network responses. Production deployment and live byte convergence are separate release checks."
+    "Chrome was the reviewed engine. A short evidence panel at 320 px requires scrolling for longer source detail.",
+    "Controlled pressure and imagery responses exercise application behavior. Provider availability and live raster imagery depend on the upstream services.",
+    "The wider Warnings dialog and remaining provider matrix are outside this change. Production exact-byte convergence and the deployed-site audit are release checks."
   ],
   "tools": {
-    "browser": "Chromium through Playwright",
-    "release": "Bash syntax check, Node.js fixtures, disposable Git repositories and intercepted fetches"
+    "browser": "Google Chrome driven with Playwright, mobile text adjustment and touch emulation",
+    "fixtures": "Controlled aerosol, radar, point rainfall and regional pressure model responses."
+  },
+  "previousReview": {
+    "uiFingerprint": "5cb395b5e1f5fc12e86aa8a48b6652ff5797c86d2c8f7fcf0890d0254ebab1b7",
+    "date": "2026-12-11",
+    "scope": "Air evidence, selected lens after resize, phone map scale, Quick jump and provider recovery. Earlier dashboard and release checks below describe the previous review at 69733d4 and fcdde62.",
+    "verified": [
+      "At 607c91f the only public change since the reviewed 4456899 was the English and Indonesian label for the published end of validity. The timestamp can still lie ahead when the issue is stale. The water context fixture passed.",
+      "On mobile Chrome with touch and a controlled wind response, the evidence label grew from 12 to 24 px. At 320 × 568 and 390 × 844 in both languages, tapping evidence exposed the scrollable compass and WIB reading. Tapping Quick jump closed evidence, and a second tap closed Quick jump. The scale remained legible below it. The map canvas matched the viewport width.",
+      "At 1024 × 820 the compass returned to the map. At 390 × 844 with normal text restored, the active lens remained visible and the label returned to 12 px.",
+      "Provider fixtures at 390 px Indonesian and 1440 px English verified malformed CAMS recovery with independent wind, a coastal refusal with a 47-second window, a stale edition without readings and retry to zero tide with unknown wave height.",
+      "Independent browser passes for all sixteen lenses at 390 px Indonesian and 1440 px English.",
+      "The nine dialogs passed across the five width and theme cases. Independent checks confirmed on-demand ISPU, civic and transit data and working evidence export.",
+      "Reviewed Air screenshots with a controlled wind response. At 320 and 390 px, all five settled hit points reached Quick jump and clicks opened it in both languages. At 390 px the gap was 7 px.",
+      "At every width from 341 to 344 px the open evidence panel cleared the compass by 14 px in Indonesian and 22 px in English. The controls also cleared at 340, 345, 360, 379, 380 and 381 px.",
+      "The public files in the rebased R3 candidate match the reviewed R2 tree at 69733d4.",
+      "The recovery, release snapshot and review receipt fixtures passed. The classifier accepted the actual Chrome startup failure and refused a mixed product and transport error log.",
+      "Intercepted fetches exercised three matching byte checks for each of 37 first-party page and runtime files and seven evidence files on each configured host."
+    ],
+    "findings": [
+      {
+        "status": "closed",
+        "id": "SP-04-air-reflow",
+        "note": "At 200% mobile text the active lens previously moved beyond the right edge on resize from 320 to 390 px. At 390 px it now spans x=152–311 in Indonesian and x=203–321 in English. The evidence trigger covers the full height of its wrapped row at 320 px."
+      },
+      {
+        "status": "closed",
+        "id": "DQ-01",
+        "note": "Malformed date and tile arrays report unavailable, clear the HUD and allow successful retry."
+      },
+      {
+        "status": "closed",
+        "id": "AX-10",
+        "note": "Closing Transit before a route resolves leaves the next dialog and map selection alone."
+      },
+      {
+        "status": "verified",
+        "id": "IF-01",
+        "note": "The real iframe remains present while reference assets defer until the relevant disclosure or export."
+      },
+      {
+        "status": "closed",
+        "id": "SP-04",
+        "note": "At normal text size, restoring the old offsets reproduced a 39.6 × 13 px overlap on Indonesian Quick jump at 320 × 568. The revised wind chip ends at y=488 and Quick jump starts at y=491 in Indonesian and y=511 in English."
+      },
+      {
+        "status": "closed",
+        "id": "release-stamp-identity",
+        "note": "Recovery rejects a stamp mentioned only in the commit body, a wrong parent, an unexpected stamp path and a changed Worker configuration. Repeating an identical capture retains the evidence commit."
+      },
+      {
+        "status": "closed",
+        "id": "evidence-publication-guard",
+        "note": "An edge mismatch stops publication. A concurrent edit in the evidence directory survived the failed recovery."
+      }
+    ]
   }
 }
