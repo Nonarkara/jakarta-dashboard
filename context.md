@@ -1,16 +1,19 @@
-## Current state (11 December 2026)
+## Current state (13 December 2026)
 
 > **Note:** Chronological session entries below append at the **bottom** of this file (some early October notes sit above later ones). Read this summary and the bottom entries first.
 
 - **Live URL:** `https://jakarta.nonarkara.org` (canonical Worker `https://jakarta-3d-atlas.drnon.workers.dev`)
 - **Cloudflare Worker:** `jakarta-3d-atlas`
 - **Build ID source:** `ATLAS_BUILD_TAG` in `public/app.js` (also stamped into `public/index.html`, `public/dashboard.html`, `public/dashboard.js`, `public/research.html`)
+- **Build `jakarta-atlas-20261212-1797054883-611414f`** is live at stamp `3519d16`. Both hostnames passed three matching-byte probes. The release passed all 12 gate steps, including 67 test suites, and all 170 rendered checks. The API smoke passed 35 of 38 checks. BMKG returned HTTP 503, so three coastal-data checks could not run. [Deployed MSH evidence](docs/msh/MSH-EVIDENCE.md) · [Production CI](https://github.com/Nonarkara/jakarta-dashboard/actions/runs/48939459815)
+- **December 13 live monitor.** the rendered job passed. The geometry job left two cases unverified. The polder budget did not compute at 768 × 900 in Indonesian, and the haze wind flow did not start at 1440 × 900 in English. The run retained its screenshots. [Scheduled run](https://github.com/Nonarkara/jakarta-dashboard/actions/runs/49084531998)
 - **Production gate:** `bash scripts/gate-local.sh` (also mirrored by `.github/workflows/gate.yml`)
 - **Canonical release:** `RELEASE_AGENT=<name> npm run release`, then `git push origin main`. To verify an existing stamp and recover evidence, use `npm run release -- --verify-live <build-tag>`.
 - **Three anti-slop lock layers:**
   1. Commit hook: `.githooks/pre-commit` (`bash scripts/install-hooks.sh` once per clone)
-  2. Gate ratchet: `scripts/slop-ratchet.mjs` (0 new S1 allowed; S0 always fails)
+  2. Gate ratchet: `scripts/slop-ratchet.mjs` (rejects open S1 findings after the allowlist is applied)
   3. Release review receipt: `scripts/check-review-receipt.mjs` checks `design/review-receipt.json` (`uiFingerprint` of `public/*.{css,html,js,mjs}` + independent auditor != builder)
+- **December 12 changes.** Observation and Quick jump reflow at enlarged text. The pressure layer can retry while independent rainfall stays readable. The design record now reflects the 60% visible-map floor. [Independent review](design/review-receipt.json) · [Provider and browser coverage](docs/probe-2026-12/provider-states.md)
 - **Open owner items:**
   - Walkthrough with Indonesian friend in Jakarta + three pilot gaps
   - Agency data-use terms & better elevation source (BIG DEMNAS / LiDAR)

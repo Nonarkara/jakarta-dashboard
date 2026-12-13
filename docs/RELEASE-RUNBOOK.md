@@ -38,11 +38,13 @@ unless `RELEASE_GATE=1` — and only this script sets it.
 1. **The gate.** `bash scripts/gate-local.sh` — the same script CI runs, so a
    gate cannot live in one and not the other. Twelve steps: secret scan, `npm ci`,
    typecheck, `verify`, the whole test suite, the spatial gate **and its
-   falsifier**, the chrome census **and its falsifier**, the slop checker
-   (S0 only) **and its fixture falsifier**.
-2. **A second cleanliness check.** Minutes have passed; a parallel agent may have
-   dirtied the tree. The guarantee has to hold at the deploy moment, not only at
-   the gate.
+   falsifier**, the chrome census **and its falsifier**, the slop checker,
+   the S1 ratchet **and its falsifier**, and the slop checker's fixture
+   falsifier. The ratchet rejects any open S1 finding after the allowlist is
+   applied.
+2. **Review and cleanliness.** The script checks the independent review
+   receipt against the current UI fingerprint, then checks the working tree
+   again before stamping.
 3. **Stamp.** `npm run stamp` rewrites the asset cache-busters and the build tag.
 4. **Snapshot.** `release-snapshot.mjs write` freezes the inputs.
 5. **Deploy.** `RELEASE_GATE=1 npx wrangler deploy`.
@@ -111,16 +113,24 @@ and a commit that exists on the remote. This is RL-01 and RL-02 in
 `docs/design/SLOP-ADOPTION.md` §5, and it is the whole reason this runbook
 exists.
 
-## What a release does not do
+## How to read the verification results
 
-- It does not prove the page is beautiful. `audit:design` checks objective
-  contracts; it cannot judge composition. Screenshots and an independent review
-  are still required, and builder ≠ auditor.
-- The production gate does not run the live rendered audit. Run it before a push
-  against `npm run dev` with `ATLAS_URL` set to the local Worker and `ARCHIVE_BASE`
-  set to the production tile origin. The release still runs it against the new
-  build. The separate `live-audit` workflow runs the rendered and geometry audits
-  independently against production. Failed jobs and manually dispatched runs
-  retain their available screenshots for seven days.
-- It does not triage S1 findings. The slop checker gates on S0 only; its S1
-  output is a prompt to investigate, never a numeric failure.
+- The suite totals count commands run by [the test runner](../scripts/run-tests.mjs).
+  A command can cover several contracts or mutations. The local gate, release
+  smokes, release browser audit and scheduled monitor each have their own results.
+- The existing `GET /api/atlas/areas` route is exercised through the Worker.
+  The release contract checks malformed bounding boxes and HTTP 405 for POST.
+  The live API smoke checks HTTP 200 and all 12 curated places within the
+  Jakarta bounding box. [Worker contract](../scripts/test-release-contract.mjs) · [Live API smoke](../scripts/smoke-atlas-api.mjs)
+- The canonical release runs the rendered audit against the stamped build.
+  For pre-push browser verification of UI changes, run it against `npm run dev`
+  with `ATLAS_URL` set to the local Worker and `ARCHIVE_BASE` to the production
+  tile origin. The separate
+  [live-audit workflow](../.github/workflows/live-audit.yml) runs the rendered and
+  geometry audits independently against production. For the geometry job, exit
+  1 records a measured defect and exit 2 records unverified panels or states.
+  Failed jobs and manually dispatched runs retain available screenshots for
+  seven days.
+- Responsive screenshots and independent visual review provide evidence for
+  composition and interaction. The automated design contracts cover the
+  specific rules they measure.
