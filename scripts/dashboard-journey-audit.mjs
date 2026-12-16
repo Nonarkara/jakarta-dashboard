@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 
 const dialogs = [
   ['weather-detail-dialog', '#forecast-location'],
@@ -39,7 +40,7 @@ export async function auditDashboardJourney(browser, base) {
       finally { routeFinished(); }
     });
     try {
-      await page.goto(base+'/?lang='+lang, { waitUntil: 'load' });
+      await gotoLive(page, base+'/?lang='+lang, { waitUntil: 'load', timeout: 45000 });
       await page.waitForFunction(() => !document.querySelector('#refresh').disabled);
       assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
       const bootPaths = requests.filter(path => /\/(health\.geojson|transit\.json|civic\.json|ispu-reference\.json)$/.test(path));

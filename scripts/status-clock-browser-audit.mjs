@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 // Real page state under a controlled clock; synthetic fixtures never enter production data.
 export async function auditStatusClock(browser,base){
  const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true}),page=await ctx.newPage();
@@ -17,7 +18,7 @@ export async function auditStatusClock(browser,base){
   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(payload)});
  });
  try{
-  await page.goto(base+'/?lang=en',{waitUntil:'domcontentloaded'});
+  await gotoLive(page, base+'/?lang=en', {waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#source-status-overview')?.textContent.includes('Data 4/5')&&!document.querySelector('#source-status-overview')?.textContent.includes('refreshing'));
   await page.locator('#source-status > summary').click();
   assert.match(await page.locator('[data-source="weather"]').innerText(),/upcoming forecast/);

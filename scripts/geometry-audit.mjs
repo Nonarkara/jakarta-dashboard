@@ -32,6 +32,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {panelReadiness} from './panel-readiness.mjs';
+import {FLOW_DEADLINE_MS, POLDER_DEADLINE_MS, gotoLive, readFlow, readPolderBudget} from './live-audit-ready.mjs';
 import {findChrome, loadChromium} from './playwright-module.mjs';
 
 const url = (process.argv[2] ?? 'https://jakarta.nonarkara.org').replace(/\/$/, '');
@@ -54,6 +55,58 @@ const FLOWS = { air: 'wind10', rain: 'syn850', haze: 'haze850' };
 const failures = [], unverified = [];
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXEC || findChrome(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
+// A network-bound signal gets the product's own deadline, then one retry of
+// the control that asks again. The second result is the one the assertion
+// uses. A deadline or a terminal answer is never turned into a pass.
+async function waitForSignal(page, read, arg, timeout) {
+  try {
+    return await page.waitForFunction(read, arg, { timeout }).then(handle => handle.jsonValue());
+  } catch {
+    return 'timeout';
+  }
+}
+async function clickLensButton(page, labels) {
+  return page.evaluate(names => {
+    const button = [...document.querySelectorAll('#atlas-lens-body button')].find(candidate => names.includes((candidate.textContent || '').trim()));
+    if (!button) return false;
+    button.click();
+    return true;
+  }, labels);
+}
+
+async function waitForFlow(page, flow) {
+  const timeout = FLOW_DEADLINE_MS[flow];
+  let phase = await waitForSignal(page, readFlow, flow, timeout);
+  if (phase === 'ready') return true;
+  const clicked = await clickLensButton(page, ['Refresh evidence', 'Perbarui bukti', 'Retry pressure model', 'Coba lagi model tekanan']);
+  if (!clicked) return false;
+  console.log(`  retry flow ${flow}: ${phase}`);
+  // The retry paints its loading copy synchronously. Wait until that copy
+  // replaces the previous terminal answer, then apply the same deadline.
+  await page.waitForFunction(expected => {
+    const text = document.querySelector('#atlas-lens-body')?.innerText || '';
+    return document.querySelector('.flow-canvas')?.dataset.flow === expected
+      || /Loading the wind model|Memuat model angin|Loading the pressure model|Memuat model tekanan/i.test(text);
+  }, flow, { timeout: 5000 }).catch(() => {});
+  phase = await waitForSignal(page, readFlow, flow, timeout);
+  return phase === 'ready';
+}
+
+async function waitForPolder(page) {
+  let phase = await waitForSignal(page, readPolderBudget, null, POLDER_DEADLINE_MS);
+  if (phase === 'ready') return phase;
+  const clicked = await clickLensButton(page, ['Refresh rain', 'Perbarui hujan', 'Retry context', 'Coba lagi konteks']);
+  if (!clicked) return phase;
+  console.log(`  retry polder budget: ${phase}`);
+  await page.waitForFunction(() => {
+    if (document.querySelector('.budget-total')) return true;
+    const host = document.querySelector('.polder-budget');
+    if (host?.getAttribute('aria-busy') === 'true') return true;
+    return /Joining boundary|Menggabungkan batas|Loading current hourly rain|Memuat hujan per jam/i.test(host?.innerText || '');
+  }, null, { timeout: 5000 }).catch(() => {});
+  return waitForSignal(page, readPolderBudget, null, POLDER_DEADLINE_MS);
+}
+
 for (const [W, H, lang] of VIEWPORTS.flatMap(size => LANGUAGES.map(language => [...size, language]))) {
   const phone = W <= 700;
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: phone, isMobile: phone, deviceScaleFactor: 2 });
@@ -61,7 +114,7 @@ for (const [W, H, lang] of VIEWPORTS.flatMap(size => LANGUAGES.map(language => [
   for (const lens of LENSES) {
     const tag = `${W}x${H} ${lang} ${lens}`;
     const arrival = [];
-    await page.goto(`${url}/atlas?lens=${lens}&lang=${lang}`, { waitUntil: 'load', timeout: 60000 });
+    await gotoLive(page, `${url}/atlas?lens=${lens}&lang=${lang}`, { waitUntil: 'load', timeout: 60000 });
     // What the reader gets from the link. The app opens the evidence for the
     // lenses whose product is a number, so the water lens must arrive with its
     // panel already open on a desktop screen. It used to arrive folded shut —
@@ -87,7 +140,16 @@ for (const [W, H, lang] of VIEWPORTS.flatMap(size => LANGUAGES.map(language => [
     // changing.
     const settled = await page.evaluate(panelReadiness,{expand:false});
     const flow = FLOWS[lens];
-    const flowing = !flow || await page.waitForFunction(f => document.querySelector('.flow-canvas')?.dataset.flow === f, flow, { timeout: 25000 }).then(() => true, () => false);
+    // The haze fetch is allowed 50s, and the panel's other evidence can go
+    // quiet before that fetch paints a flow. Waiting 25s after the quiet
+    // panel marked a live field unverified on 13 December 2026 (1440×900 en,
+    // run 49084531998) while the same wind field had already drawn at 1440 id.
+    const flowing = !flow || await waitForFlow(page, flow);
+    // panelReadiness gives up at 45s, five seconds before the haze fetch's
+    // own abort. If the flow arrives after that, settle again on the panel
+    // the reader actually got. A flow that never starts does not get this
+    // second chance counted as ready.
+    const arrivalSettled = flow && flowing && !settled.ready ? await page.evaluate(panelReadiness,{expand:false}) : settled;
     const mapReady = await page.waitForFunction(() => {
       const canvas = document.querySelector('#atlas-map canvas');
       return canvas?.checkVisibility() && canvas.width > 0
@@ -99,11 +161,17 @@ for (const [W, H, lang] of VIEWPORTS.flatMap(size => LANGUAGES.map(language => [
     let budget = lens !== 'waterways';
     if (!budget) {
       await page.evaluate(() => { for (const s of document.querySelectorAll('#atlas-lens-body summary')) if (/polder water budget|neraca air polder/i.test(s.textContent) && !s.parentElement.open) s.click(); });
-      budget = await page.waitForFunction(() => !!document.querySelector('.budget-total'), null, { timeout: 25000 }).then(() => true, () => false);
+      // 13 December 2026, 768×900 id (run 49084531998): the section had already
+      // stopped on "Neraca hujan tidak tersedia" while 768×900 en, minutes
+      // later, computed a budget from the same live feed. One refresh asks
+      // again. The total still has to appear; a second terminal answer stays
+      // unverified. The old 600ms sleep sat after a fixed 25s wait, which is
+      // shorter than the product's own 15s context join plus 20s rain abort.
+      const phase = await waitForPolder(page);
+      budget = phase === 'ready';
       if (!budget) unverified.push(`${tag}: polder budget did not compute`);
-      await page.waitForTimeout(600);
     }
-    if (!filled || !flowing || !settled.ready) unverified.push(`${tag}: ${!filled ? 'panel did not populate' : !settled.ready ? 'panel sources did not settle: '+JSON.stringify(settled) : `flow "${flow}" did not start`}`);
+    if (!filled || !flowing || !arrivalSettled.ready) unverified.push(`${tag}: ${!filled ? 'panel did not populate' : !arrivalSettled.ready ? 'panel sources did not settle: '+JSON.stringify(arrivalSettled) : `flow "${flow}" did not start`}`);
 
     const r = await page.evaluate(({ phone }) => {
       const vis = e => e.getBoundingClientRect().width > 0 && e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true });

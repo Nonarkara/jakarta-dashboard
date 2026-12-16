@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 
 const lenses = { radar:'radar', cloud:'himawari', water:'surface-water', recurring:'surface-water', night:'night-lights' };
 const sample = '2026-12-10';
@@ -61,7 +62,7 @@ export async function auditImageryStates(browser, base) {
     };
 
     try {
-      await page.goto(base+'/atlas?lang='+lang+'&lens=water',{waitUntil:'domcontentloaded'});
+      await gotoLive(page, base+'/atlas?lang='+lang+'&lens=water', {waitUntil:'domcontentloaded'});
       await waitForEvidence(page, loading);
       allowInitial();
       await verifyLenses(noProduct);

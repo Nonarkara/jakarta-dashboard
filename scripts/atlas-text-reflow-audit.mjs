@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 
 const phone = { width: 390, height: 844 };
 const controls = {
@@ -38,7 +39,7 @@ export async function auditAtlasTextReflow(browser, base) {
   const context = await browser.newContext({ viewport: phone, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   try {
     const page = await context.newPage();
-    await page.goto(base + '/atlas?lang=id', { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await gotoLive(page, base + '/atlas?lang=id', { waitUntil: 'domcontentloaded', timeout: 45000 });
     // The Around Here card is the whole point of the overlap check below, and
     // it does not exist until an environmental layer is chosen — renderObservationHud
     // hides the aside while no product is selected. So the check has to reach
