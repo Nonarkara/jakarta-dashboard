@@ -15,6 +15,7 @@
 //   SHOT_DIR=docs/receipts node scripts/audit-rendered.mjs
 
 import {findChrome, loadChromium} from './playwright-module.mjs';
+import {gotoLive} from './live-audit-ready.mjs';
 import { mkdirSync } from 'node:fs';
 import {auditDashboardJourney} from './dashboard-journey-audit.mjs';
 import {auditDashboardChrome} from './dashboard-chrome-audit.mjs';
@@ -225,7 +226,7 @@ for (const [path, label] of PAGES) {
     page.on('pageerror', (e) => record(label, 'page error', false, String(e).slice(0, 100)));
     // Atlas page: networkidle never fires (MapLibre tile requests). Use domcontentloaded + map-ready wait.
     const isAtlas = label === 'atlas';
-    await page.goto(BASE + path, { waitUntil: isAtlas ? 'domcontentloaded' : 'networkidle', timeout: 90000 });
+    await gotoLive(page, BASE + path, { waitUntil: isAtlas ? 'domcontentloaded' : 'networkidle', timeout: 90000 });
     if (isAtlas) {
       try {
         await page.waitForFunction(() => {
@@ -411,7 +412,7 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
   await page.route('**/api/**', route => route.fulfill({status:429,
     headers:{'content-type':'application/json','retry-after':'47'},
     body:JSON.stringify({error:'Too many requests',retryAfterSeconds:47})}));
-  await page.goto(BASE + '/atlas?lens=waterways&lang=en', {waitUntil:'domcontentloaded',timeout:90000});
+  await gotoLive(page, BASE + '/atlas?lens=waterways&lang=en', {waitUntil:'domcontentloaded',timeout:90000});
   // Wait for MapLibre loading overlay to hide
   try {
     await page.waitForFunction(() => {
@@ -453,7 +454,7 @@ for (const [w, h] of [[1440, 900], [1024, 768]]) {
   const where = `atlas-waterways@${w}`;
   page.on('pageerror', (e) => record(where, 'page error', false, String(e).slice(0, 100)));
   // Atlas page: networkidle never fires (MapLibre tile requests). Use domcontentloaded + map-ready wait.
-  await page.goto(BASE + '/atlas?lens=waterways', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await gotoLive(page, BASE + '/atlas?lens=waterways', { waitUntil: 'domcontentloaded', timeout: 90000 });
   try {
     await page.waitForFunction(() => {
       const el = document.getElementById('atlas-map-loading');
@@ -559,7 +560,7 @@ for (const [w, h] of [[1440, 900], [1024, 768]]) {
 for(const width of [1440,390]){
  const ctx=await browser.newContext({viewport:{width,height:900},hasTouch:width<700});
  const page=await ctx.newPage();
- await page.goto(BASE+'/atlas?lang=en&lens=traffic',{waitUntil:'load',timeout:90000});
+ await gotoLive(page, BASE+'/atlas?lang=en&lens=traffic',{waitUntil:'load',timeout:90000});
  const lenses=await page.locator('.atlas-lenses > button[data-lens]').evaluateAll(nodes=>nodes.map(n=>n.dataset.lens));
  record('panel-controls@'+width,'all sixteen lenses are present',new Set(lenses).size===16,lenses.join(', '));
  for(const lens of lenses){

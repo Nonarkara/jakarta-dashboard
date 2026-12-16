@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 export async function auditRefusalSessions(browser,base){
 const context=await browser.newContext({viewport:{width:390,height:844}});
 let mode='primary429';
@@ -21,7 +22,7 @@ await page.route('**/api/**',async route=>{const path=new URL(route.request().ur
   return route.fulfill({json:{products:[],radar:{frames:[]}}});
  }
  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(path.endsWith('/synoptic')?model:path.endsWith('/fires')?fires:{available:false})});});
-await page.goto(base+'/research?lang=en',{waitUntil:'domcontentloaded'});
+await gotoLive(page, base+'/research?lang=en',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>document.querySelector('#live-caption')?.textContent.includes('rate limited'));
 assert.match(await page.locator('#live-caption').innerText(),/47/);
 mode='ordinary503'; await page.locator('#field-refresh').click();
@@ -49,7 +50,7 @@ mode='healthy';await page.locator('#independent-haze').getByRole('button',{name:
 await page.waitForFunction(()=>document.querySelector('#independent-haze')?.textContent.includes('Each line is the path')&&!document.querySelector('#independent-haze')?.textContent.includes('rate limited'));
 console.log('PASS Haze: auxiliary receptor429 preserves wind paths and valid fire count; refresh clears refusal');
 await page.evaluate(()=>window.independentHaze.clear());
-mode='all429';await page.goto(base+'/atlas?lang=en&lens=city',{waitUntil:'domcontentloaded'});
+mode='all429';await gotoLive(page, base+'/atlas?lang=en&lens=city',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>document.getElementById('atlas-watch-request-status')?.textContent.includes('rate limited'));
 // At 430px and below the city watch lives at the top of the Controls menu.
 await page.locator('#atlas-menu > summary').click();
@@ -64,11 +65,11 @@ await page.locator('#atlas-language').click(); // the toggle names the other lan
 await page.waitForFunction(()=>document.getElementById('atlas-watch-request-status')?.textContent.includes('Permintaan dibatasi'));
 assert.deepEqual(await page.locator('.atlas-watch-grid strong').allInnerTexts(),Array(4).fill('Belum diambil'));
 console.log('PASS city watch: one visible aligned request reason, four compact values, bilingual repaint');
-await page.goto(base+'/atlas?lang=en&lens=radar',{waitUntil:'domcontentloaded'});
+await gotoLive(page, base+'/atlas?lang=en&lens=radar',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>document.querySelector('#atlas-lens-body')?.textContent.includes('rate limited'));
 assert.doesNotMatch(await page.locator('#atlas-lens-body').textContent(),/NASA GIBS|observation time and legend/);
 mode='emptyEnvironment';
-await page.goto(base+'/atlas?lang=id&lens=water',{waitUntil:'domcontentloaded'});
+await gotoLive(page, base+'/atlas?lang=id&lens=water',{waitUntil:'domcontentloaded'});
 try {
  await page.waitForFunction(()=>document.querySelector('#atlas-lens-body')?.textContent.includes('Memeriksa sumber citra'));
 } finally { finishEnvironment(); }
@@ -76,7 +77,7 @@ await page.waitForFunction(()=>document.querySelector('#atlas-lens-body')?.textC
 assert.doesNotMatch(await page.locator('#atlas-lens-body').textContent(),/NASA GIBS/);
 console.log('PASS imagery evidence: loading, empty and refused sources remain distinct');
 mode='watchReady';
-await page.goto(base+'/atlas?lang=en&lens=city',{waitUntil:'domcontentloaded'});
+await gotoLive(page, base+'/atlas?lang=en&lens=city',{waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>typeof environmentData!=='undefined'&&environmentData?.products?.length===1);
 const first=page.locator('.atlas-lenses button[data-lens=city]');
 await first.press('ArrowRight');

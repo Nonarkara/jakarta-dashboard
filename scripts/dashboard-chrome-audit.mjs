@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 // The first-screen task needs an actual rendered map and reachable edge controls.
 export async function auditDashboardChrome(browser,base,{shots='',archiveBase=''}={}){
  const records=[];
@@ -7,7 +8,7 @@ export async function auditDashboardChrome(browser,base,{shots='',archiveBase=''
   page.on('pageerror',e=>errors.push(e.message));
   if(archiveBase)await page.route('**/*.pmtiles*',r=>r.fetch({url:archiveBase+new URL(r.request().url()).pathname+new URL(r.request().url()).search}).then(response=>r.fulfill({response})));
   try{
-   await page.goto(base+'/?lang=en',{waitUntil:'domcontentloaded',timeout:90000});
+   await gotoLive(page, base+'/?lang=en', {waitUntil:'domcontentloaded', timeout:90000});
    for(const id of ['source-status','source-status-line','source-status-overview','source-status-rows','map-status','map-heading','basemap','clear-overlay'])assert.equal(await page.locator('#'+id).count(),1,'controller node retained: '+id);
    assert.equal(await page.locator('#city-navigation').evaluate(e=>e.tagName),'DETAILS','Menu retains native disclosure behavior');
    assert.equal(await page.locator('#city-navigation').evaluate(e=>!!e.closest('header.masthead')),true,'navigation shares the compact band');
@@ -93,7 +94,7 @@ export async function auditDashboardChrome(browser,base,{shots='',archiveBase=''
  // not started, so ten destinations were unreachable (10 Dec 2026).
  for(const width of [1001,1024,1100,1199,1200]){
   const context=await browser.newContext({viewport:{width,height:768}}),page=await context.newPage();
-  await page.goto(base+'/?lang=en',{waitUntil:'domcontentloaded'});await page.waitForTimeout(400);
+  await gotoLive(page, base+'/?lang=en', {waitUntil:'domcontentloaded'});await page.waitForTimeout(400);
   const menu=page.locator('#city-navigation > summary');
   if(await menu.isVisible())await menu.click();
   for(const name of ['Method','Sources'])assert.equal(await page.locator('#city-navigation nav.sections').getByRole('button',{name,exact:true}).isVisible(),true,'navigation reachable at '+width+'px: '+name);

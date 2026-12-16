@@ -1,4 +1,42 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
+
+// The export handler awaits live transit and civic files before it creates
+// the blob. page.clock replaces AbortSignal.timeout with a timer on the
+// frozen clock, so a stalled file never aborts and the anchor click never
+// runs. Playwright then reports a download timeout even though the click
+// itself succeeded. The listener is registered before the click. If the file
+// has not started after 20s of real time, grant the 25s abort window so the
+// handler continues, and try the click once more if that download is missed.
+export async function captureExport(page) {
+  const button = page.locator('#export');
+  const downloadPromise = page.waitForEvent('download', { timeout: 45000 });
+  const downloadResult = downloadPromise.then(download => ({ download }), error => ({ error }));
+  const unstick = setTimeout(() => { page.clock.runFor(26000).catch(() => {}); }, 20000);
+  try {
+    const [result] = await Promise.all([
+      downloadResult,
+      button.click(),
+    ]);
+    if (result.error) throw result.error;
+    return result.download;
+  } finally {
+    clearTimeout(unstick);
+  }
+}
+
+export async function exportDownload(page) {
+  try {
+    return await captureExport(page);
+  } catch (error) {
+    if (error?.name !== 'TimeoutError') throw error;
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#export');
+      return el && !el.disabled;
+    }, null, { timeout: 5000 }).catch(() => {});
+    return captureExport(page);
+  }
+}
 
 export async function auditWarnings(browser, base) {
   for (const [width, lang] of [[390, 'id'], [1440, 'en'], [390, 'en'], [1440, 'id']]) {
@@ -65,7 +103,7 @@ export async function auditWarnings(browser, base) {
     };
 
     try {
-      await page.goto(base+'/?lang='+lang+'#warnings', { waitUntil: 'domcontentloaded' });
+      await gotoLive(page, base+'/?lang='+lang+'#warnings', { waitUntil: 'domcontentloaded' });
       assert.ok(await warningDialog.locator('#alerts').isVisible(), 'shared URL docks warning content in the visible dialog');
       assert.match(await warningDialog.locator('#alerts').innerText(), /Checking BMKG|Memeriksa peringatan BMKG/);
       delayed = false;
@@ -99,9 +137,9 @@ export async function auditWarnings(browser, base) {
       assert.match(await floodDesk.innerText(), noWarnings, 'complete fresh bulletin becomes empty at expiry');
       await page.keyboard.press('Escape');
       await openFromMenu('sources-dialog');
-      const download = page.waitForEvent('download');
-      await page.locator('#export').click();
-      const exported = await (await download).createReadStream();
+      await page.locator('#export').waitFor({ state: 'visible' });
+      const download = await exportDownload(page);
+      const exported = await download.createReadStream();
       const chunks = [];
       for await (const chunk of exported) chunks.push(chunk);
       const evidence = JSON.parse(Buffer.concat(chunks).toString('utf8'));

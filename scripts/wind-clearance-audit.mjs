@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 
 export async function auditWindClearance(browser, base) {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, reducedMotion: 'reduce' });
@@ -12,7 +13,7 @@ export async function auditWindClearance(browser, base) {
     cells:[{lat:-6.2,lng:106.8,hours:[{validAt,windMs:3,windFromDeg:170}]}],
   }}));
   try {
-    await page.goto(base+'/atlas?lens=air&lang=id',{waitUntil:'domcontentloaded'});
+    await gotoLive(page, base+'/atlas?lens=air&lang=id', {waitUntil:'domcontentloaded'});
     await page.locator('#atlas-map canvas').waitFor({state:'visible'});
     await page.locator('#wind-not-pollution-chip').waitFor({state:'visible'});
     await page.locator('#wind-compass').waitFor({state:'visible'});
@@ -53,7 +54,7 @@ export async function auditWindTextReflow(browser, base) {
       cells:[{lat:-6.2,lng:106.8,hours:[{validAt:hour,windMs:3,windFromDeg:170}]}],
     }}));
     try {
-      await page.goto(base+'/atlas?lens=air&lang='+lang, {waitUntil:'domcontentloaded'});
+      await gotoLive(page, base+'/atlas?lens=air&lang='+lang, {waitUntil:'domcontentloaded'});
       const compass = page.locator('#wind-compass');
       await compass.waitFor({state:'visible'});
       const enlarged = await page.addStyleTag({content:'html,body { -webkit-text-size-adjust:200% !important; text-size-adjust:200% !important; }'});

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 
 export async function auditSynopticStates(browser, base) {
   for (const [width,lang] of [[390,'id'],[1440,'en']]) {
@@ -32,7 +33,7 @@ export async function auditSynopticStates(browser, base) {
     const select = lens => page.locator('.atlas-lenses [data-lens="'+lens+'"]').press('Enter');
     const open = () => page.locator('#atlas-lens-evidence > summary').evaluate(node=>{if(!node.parentElement.open)node.click();});
     try {
-      await page.goto(base+'/atlas?lens=rain&lang='+lang,{waitUntil:'domcontentloaded'});
+      await gotoLive(page, base+'/atlas?lens=rain&lang='+lang, {waitUntil:'domcontentloaded'});
       await body.getByText(/The pressure layer could not load|Lapisan tekanan gagal dimuat/).waitFor({state:'attached'});
       await open();
       await layer.waitFor({state:'visible'});
