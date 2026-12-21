@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 
 export async function auditAirWaterStates(browser, base) {
   for (const [width,lang] of [[390,'id'],[1440,'en']]) {
@@ -35,7 +36,7 @@ export async function auditAirWaterStates(browser, base) {
     const openEvidence = () => page.locator('#atlas-lens-evidence > summary').evaluate(node=>{if(!node.parentElement.open)node.click()});
     const canvasReady = () => page.locator('#atlas-map canvas').waitFor({state:'visible'});
     try {
-      await page.goto(base+'/atlas?lang='+lang+'&lens=air',{waitUntil:'domcontentloaded'});
+      await gotoLive(page, base+'/atlas?lang='+lang+'&lens=air', {waitUntil:'domcontentloaded'});
       await canvasReady();
       await page.locator('#wind-compass').waitFor({state:'visible'});
       await openEvidence();

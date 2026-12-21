@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {gotoLive} from './live-audit-ready.mjs';
 
 const regions = [
   {width:320,height:568},
@@ -32,6 +33,18 @@ export async function auditMapEdge(browser, base, shots = '') {
       const observe = page.locator('.atlas-hud-details > summary');
       const quick = page.locator('.atlas-quick-details > summary');
       const evidence = page.locator('#atlas-lens-evidence > summary');
+      // Doubled text grows the scale dock before the resize observer writes
+      // --atlas-scale-clearance. Measuring in that gap reports an overlap
+      // equal to the lag (a 52px dock against a 32px clearance is 20px) even
+      // though the settled layout clears the scale. Wait for the clearance
+      // the product itself publishes, then keep the overlap assertion.
+      const scaleClear = () => page.waitForFunction(() => {
+        const wrap = document.querySelector('.atlas-map-wrap');
+        const dock = document.querySelector('.maplibregl-ctrl-bottom-left');
+        const clearance = parseFloat(wrap ? getComputedStyle(wrap).getPropertyValue('--atlas-scale-clearance') : '');
+        const height = dock?.getBoundingClientRect().height || 0;
+        return height > 0 && Number.isFinite(clearance) && clearance + 0.5 >= height;
+      }, null, { timeout: 5000 });
       const measure = () => page.evaluate(() => {
         const observation = document.querySelector('.atlas-hud-details > summary');
         const range = document.createRange();
@@ -48,7 +61,7 @@ export async function auditMapEdge(browser, base, shots = '') {
         };
       });
       try {
-        await page.goto(base+'/atlas?lang='+lang+'&lens='+lens,{waitUntil:'domcontentloaded'});
+        await gotoLive(page, base+'/atlas?lang='+lang+'&lens='+lens, {waitUntil:'domcontentloaded'});
         await state(phone?'aerosol':'radar');
         await page.locator('#atlas-map > .maplibregl-canvas-container .maplibregl-canvas').waitFor({state:'visible'});
         await page.locator('.maplibregl-ctrl-scale').waitFor({state:'visible'});
@@ -61,6 +74,7 @@ export async function auditMapEdge(browser, base, shots = '') {
           await evidence.tap();
           assert.ok(await evidence.evaluate(node=>node.parentElement.open));
         }
+        await scaleClear();
         let measured = await measure();
         assert.equal(measured.labelOverflow,0,'the complete Observation label fits');
         assert.equal(measured.scaleOverlap,0,'Quick jump leaves the scale clear');
@@ -79,11 +93,13 @@ export async function auditMapEdge(browser, base, shots = '') {
         await page.locator('.atlas-hud-details').getByText(date,{exact:false}).waitFor({state:'visible'});
         await quick.tap();
         assert.ok(await quick.evaluate(node=>node.parentElement.open));
+        await scaleClear();
         assert.equal((await measure()).scaleOverlap,0,'the open Quick jump also clears the scale');
         await quick.press('Enter');
         assert.equal(await quick.evaluate(node=>node.parentElement.open),false);
         await enlarged.evaluate(node=>node.remove());
         await page.waitForFunction(size=>parseFloat(getComputedStyle(document.querySelector('.atlas-hud-details > summary')).fontSize)===size,ordinary);
+        await scaleClear();
         assert.equal((await measure()).scaleOverlap,0);
         console.log('PASS map edge at ordinary and doubled text',viewport.width,lang);
       } finally {

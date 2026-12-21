@@ -31,6 +31,7 @@ const TEST_COMMANDS = [
   'node scripts/test-water-recovery.mjs',
   'node scripts/test-lens-evidence.mjs',
   'node scripts/test-panel-readiness.mjs',
+  'node scripts/test-live-audit-ready.mjs',
   'node scripts/mutate-panel-readiness.mjs',
   'node scripts/test-mutation-fixture.mjs',
   'node scripts/mutate-lens-evidence.mjs',
