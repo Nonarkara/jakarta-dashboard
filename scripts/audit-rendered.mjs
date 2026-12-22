@@ -45,9 +45,14 @@ try {
 } catch {
   const { spawn } = await import('node:child_process');
   const CHROME = findChrome();
+  // GitHub-hosted runners have no GPU. Without SwiftShader, MapLibre never
+  // creates a WebGL2 context, the waterways lens stays on "Loading mapped
+  // evidence…", and the refusal fixture below has no paragraph to measure.
+  // geometry-audit.mjs already launches Chrome with these flags.
   const child = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${new URL(CDP).port}`,
     `--user-data-dir=/tmp/one-shared-chrome-${new URL(CDP).port}`,
-    '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'],
+    '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
+    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'],
     { detached: true, stdio: 'ignore' });
   child.unref();
   for (let i = 0; i < 240 && !browser; i++) { // 120 s: a busy machine starts Chrome slowly
@@ -427,6 +432,9 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
   await page.evaluate(() => { document.getElementById('atlas-lens-evidence').open=true; });
   const ready=await page.evaluate(panelReadiness,{expand:true,timeoutMs:45000});
   record(where,'refused panel reaches a terminal state',ready.ready,JSON.stringify(ready));
+  // The hydrology refusal is a <p>. Wait for it rather than racing the lens
+  // paint; a missing paragraph is a failed refusal, not a thrown TypeError.
+  const refusalPainted=await page.waitForFunction(() => [...document.querySelectorAll('#atlas-lens-body p')].some(p=>/rate limited|permintaan dibatasi/i.test(p.textContent)), null, {timeout:30000}).then(()=>true,()=>false);
   const panel=await page.evaluate(REFUSAL_AUDIT);
   record(where,'a refused request is stated as rate limited',panel.refused,'explicit request state');
   record(where,'the refusal names the retry window',panel.window,'47 seconds');
@@ -436,15 +444,19 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
   if(SHOTS)await page.screenshot({path:`${SHOTS}/atlas-refusal-${w}.png`});
   // Restore the discarded wordy reason on this local browser fixture. The same
   // three-line budget must reject the extra reading cost without shrinking type.
-  await page.evaluate(() => {const p=[...document.querySelectorAll('#atlas-lens-body p')].find(n=>/rate limited|permintaan dibatasi/i.test(n.textContent));p.dataset.original=p.textContent;p.textContent='Request rate limited. This address sent too many requests, so the server refused this one. Nothing was measured and nothing is missing — the same reading can be fetched again in about 47 seconds.';});
-  const wordy=await page.evaluate(REFUSAL_AUDIT);
-  record(where,'refusal reading budget bites',wordy.reasonLines>3.1,`${wordy.reasonLines} old-copy lines`);
-  await page.evaluate(() => {const p=document.querySelector('[data-original]');p.textContent=p.dataset.original;delete p.dataset.original;});
+  const wordyApplied=refusalPainted&&await page.evaluate(() => {const p=[...document.querySelectorAll('#atlas-lens-body p')].find(n=>/rate limited|permintaan dibatasi/i.test(n.textContent));if(!p)return false;p.dataset.original=p.textContent;p.textContent='Request rate limited. This address sent too many requests, so the server refused this one. Nothing was measured and nothing is missing — the same reading can be fetched again in about 47 seconds.';return true;});
+  if(!wordyApplied){
+    record(where,'refusal reading budget bites',false,'refusal paragraph missing');
+  }else{
+    const wordy=await page.evaluate(REFUSAL_AUDIT);
+    record(where,'refusal reading budget bites',wordy.reasonLines>3.1,`${wordy.reasonLines} old-copy lines`);
+    await page.evaluate(() => {const p=document.querySelector('[data-original]');if(!p)return;p.textContent=p.dataset.original;delete p.dataset.original;});
+  }
   // Inject the old false claim into this refused fixture; the same checker must see it.
   await page.evaluate(() => { const p=document.createElement('p');p.id='refusal-mutant';p.textContent='0 current levels · 58 without a usable level';document.getElementById('atlas-lens-body').append(p); });
   const mutated=await page.evaluate(REFUSAL_AUDIT);
   record(where,'refusal claim detector bites',mutated.claimsLevels,'injected false gauge count detected');
-  await page.evaluate(() => document.getElementById('refusal-mutant').remove());
+  await page.evaluate(() => document.getElementById('refusal-mutant')?.remove());
   await ctx.close();
 }
 
