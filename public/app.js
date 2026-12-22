@@ -2502,7 +2502,14 @@ function renderLensEvidence() {
   document.getElementById('atlas-lens-title').textContent = lensText(...titles[activeLens]);
   document.getElementById('atlas-lens-description').textContent = lensText(...descriptions[activeLens]);
   const body = document.getElementById('atlas-lens-body');
-  if (['waterways','traffic'].includes(activeLens)) { if (!observationController) body.textContent=lensText('Loading mapped evidence…','Memuat bukti terpetakan…'); return; }
+  if (['waterways','traffic'].includes(activeLens)) {
+    // Without a renderer the lens never reaches the observation controller, so
+    // "Loading mapped evidence…" would sit here forever. The overlay already
+    // says the map is unavailable; the panel has to say the same thing.
+    if (!mapInstance) body.textContent=lensText('The 3D map is unavailable, so this lens cannot load mapped evidence. Open Data & sources to continue.','Peta 3D tidak tersedia, jadi lensa ini tidak dapat memuat bukti terpetakan. Buka Data & sumber untuk lanjut.');
+    else if (!observationController) body.textContent=lensText('Loading mapped evidence…','Memuat bukti terpetakan…');
+    return;
+  }
   body.replaceChildren();
   if (activeLens === 'air') {
     // Wind field first, then the timeline: same order as selectCityLens builds
@@ -2632,7 +2639,8 @@ async function selectCityLens(lens, { moveCamera = true } = {}) {
   removeInsightLayersWhenLeaving(lens);
   renderLensEvidence();
   await styleReady;
-  if (request !== lensRequest || !mapInstance) return;
+  if (request !== lensRequest) return;
+  if (!mapInstance) { renderLensEvidence(); return; }
   // A synoptic system is hundreds of kilometres across, so the rain lens has
   // to be allowed out to regional scale or the isobars have nothing to show.
   mapInstance.setMinZoom?.(lens === 'haze' ? 4 : lens === 'rain' ? 5 : lens === 'night' ? 7 : 9);
