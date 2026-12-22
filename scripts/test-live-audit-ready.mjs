@@ -100,6 +100,16 @@ try {
   assert.match(mapEdge, /--atlas-scale-clearance/);
   assert.match(mapEdge, /Quick jump leaves the scale clear/);
 
+  const rendered = readFileSync(new URL('./audit-rendered.mjs', import.meta.url), 'utf8');
+  assert.match(rendered, /--use-angle=swiftshader/);
+  assert.match(rendered, /--enable-unsafe-swiftshader/);
+  assert.match(rendered, /no WebGL2/);
+  assert.match(rendered, /no refusal paragraph to lengthen/);
+  assert.doesNotMatch(rendered, /p\.dataset\.original=p\.textContent;p\.textContent=/);
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /The 3D map is unavailable, so this lens cannot load mapped evidence/);
+  assert.match(app, /if \(!mapInstance\) \{ renderLensEvidence\(\); return; \}/);
+
   let calls = 0;
   const flaky = { async goto() { calls += 1; if (calls === 1) { const error = new Error('navigation timed out'); error.name = 'TimeoutError'; throw error; } return 'arrived'; } };
   assert.equal(await gotoLive(flaky, 'https://jakarta.nonarkara.org'), 'arrived');
