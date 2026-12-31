@@ -84,3 +84,7 @@ Source Sans 3 variable upright: Adobe Source Sans, copyright 2010-2024 Adobe, SI
 ## Universa / Herbert Bayer typography · 14 October 2026
 
 The owner selected Christian Holm's free CTAN Universa implementation of Herbert Bayer's Universal: https://ctan.org/pkg/universa. Copyright Christian Holm, 1998, GNU GPL version 2 or later. Our independent web conversion, Universa Civic, traces the distributed medium-upright specimen; it is not P22's commercial revival or an exact historical reconstruction. Full original sources/documentation are redistributed at `public/fonts/universa/source.zip`, the GPL text at `LICENSE.txt`, and the conversion source at `scripts/prepare-universa-font.py`. Headings and navigation use the 6.7 KB self-hosted WOFF2; Source Sans 3 retains reading/data text and unsupported glyph fallback. No commercial font or font-service subscription is used.
+
+## Ground relief
+
+Elevation tint, hillshade and 3D ground: [Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/) (terrarium encoding; SRTM and other public elevation sources, with their attribution terms). About 30 m, a surface model that includes some structures and canopy. It is not a survey or a flood model. 3D ground is drawn at 1.3 times vertical scale; building heights are not scaled.

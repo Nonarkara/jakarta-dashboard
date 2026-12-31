@@ -746,6 +746,8 @@ async function addHeroLandmarks() {
 
 function applyAllLayers() {
   addBuildings();
+  // Height colouring starts off here: on a flood map low ground in blue reads as water.
+  if (window.AtlasRelief) window.AtlasRelief.install(mapInstance, { stops: [0, 3, 6, 10, 20, 40, 80, 150], flat: true, tint: false, tiles: "/api/ground-elevation?z={z}&x={x}&y={y}", layers: ["jkt-buildings"], landmarks: ["jkt-landmarks-3d"] });
   addHeroLandmarks();
   addWaterways();
   addRail();
