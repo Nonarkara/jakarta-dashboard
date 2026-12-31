@@ -746,6 +746,14 @@ async function addHeroLandmarks() {
 
 function applyAllLayers() {
   addBuildings();
+  // Height colouring starts off here: on a flood map low ground in blue reads as water.
+  // The point height is the same reading "Around here" shows.
+  const groundHeight = async (point) => {
+    const ground = await import("/ground-elevation.js?v=" + encodeURIComponent(ATLAS_BUILD_TAG));
+    const result = await ground.groundElevation({ lat: point.lat, lng: point.lng, zoom: 13, fetch: window.fetch.bind(window), decodeImage: ground.decodePng });
+    return result && { metres: result.metres, resolution: result.resolutionMetres };
+  };
+  if (window.AtlasRelief) window.AtlasRelief.install(mapInstance, { compact: true, height: groundHeight, yieldTo: "#atlas-inspect", ceiling: 500, unknownSources: ["estimated"], stops: [0, 3, 6, 10, 20, 40, 80, 150], flat: true, tint: false, tiles: "/api/ground-elevation?z={z}&x={x}&y={y}", layers: ["jkt-buildings"], landmarks: ["jkt-landmarks-3d"] });
   addHeroLandmarks();
   addWaterways();
   addRail();
