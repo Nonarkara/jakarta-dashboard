@@ -107,6 +107,11 @@ try {
   const broken = { async goto() { const error = new Error('certificate'); error.name = 'Error'; throw error; } };
   await assert.rejects(() => gotoLive(broken, 'https://jakarta.nonarkara.org'), /certificate/);
 
+  const rendered = readFileSync(new URL('./audit-rendered.mjs', import.meta.url), 'utf8');
+  assert.match(rendered, /--use-angle=swiftshader/, 'the rendered audit starts Chrome with SwiftShader so CI has WebGL2');
+  assert.match(rendered, /--enable-unsafe-swiftshader/, 'the rendered audit enables the SwiftShader WebGL backend');
+  assert.match(rendered, /refusal paragraph missing/, 'a missing refusal paragraph fails the reading-budget falsifier instead of throwing');
+
   console.log('PASS live audit ready: polder and flow phases, product deadlines, download listener before click, one navigation retry, assertions kept');
 } finally {
   globalThis.document = saved;
