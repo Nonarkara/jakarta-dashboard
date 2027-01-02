@@ -45,9 +45,15 @@ try {
 } catch {
   const { spawn } = await import('node:child_process');
   const CHROME = findChrome();
+  // Headless CI has no GPU. Geometry already asks for SwiftShader; without the
+  // same flags this audit's Chrome can boot with no WebGL2, the atlas then
+  // reports that 3D is unavailable, and the waterways panel never leaves
+  // "Loading mapped evidence…".
   const child = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${new URL(CDP).port}`,
     `--user-data-dir=/tmp/one-shared-chrome-${new URL(CDP).port}`,
-    '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'],
+    '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
+    '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist', 'about:blank'],
     { detached: true, stdio: 'ignore' });
   child.unref();
   for (let i = 0; i < 240 && !browser; i++) { // 120 s: a busy machine starts Chrome slowly
@@ -55,6 +61,17 @@ try {
     try { browser = await chromium.connectOverCDP(CDP); } catch { /* not up yet */ }
   }
   if (!browser) { console.error(`FATAL: no Chrome at ${CDP} and it would not start. The audit cannot run.`); process.exit(2); }
+}
+
+{
+  const probe = await browser.newContext();
+  const page = await probe.newPage();
+  const webgl2 = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+  await probe.close();
+  if (!webgl2) {
+    console.error('FATAL: the audit browser has no WebGL2. The atlas cannot draw, so the rendered checks cannot run.');
+    process.exit(2);
+  }
 }
 
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -427,6 +444,9 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
   await page.evaluate(() => { document.getElementById('atlas-lens-evidence').open=true; });
   const ready=await page.evaluate(panelReadiness,{expand:true,timeoutMs:45000});
   record(where,'refused panel reaches a terminal state',ready.ready,JSON.stringify(ready));
+  // Quiet text is not the refusal. Wait for the paragraph the later mutation
+  // lengthens; a missing paragraph is a failed check, not a thrown TypeError.
+  await page.waitForFunction(() => [...document.querySelectorAll('#atlas-lens-body p')].some(n=>/rate limited|permintaan dibatasi/i.test(n.textContent)), {timeout:15000}).catch(() => {});
   const panel=await page.evaluate(REFUSAL_AUDIT);
   record(where,'a refused request is stated as rate limited',panel.refused,'explicit request state');
   record(where,'the refusal names the retry window',panel.window,'47 seconds');
@@ -436,10 +456,20 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
   if(SHOTS)await page.screenshot({path:`${SHOTS}/atlas-refusal-${w}.png`});
   // Restore the discarded wordy reason on this local browser fixture. The same
   // three-line budget must reject the extra reading cost without shrinking type.
-  await page.evaluate(() => {const p=[...document.querySelectorAll('#atlas-lens-body p')].find(n=>/rate limited|permintaan dibatasi/i.test(n.textContent));p.dataset.original=p.textContent;p.textContent='Request rate limited. This address sent too many requests, so the server refused this one. Nothing was measured and nothing is missing — the same reading can be fetched again in about 47 seconds.';});
-  const wordy=await page.evaluate(REFUSAL_AUDIT);
-  record(where,'refusal reading budget bites',wordy.reasonLines>3.1,`${wordy.reasonLines} old-copy lines`);
-  await page.evaluate(() => {const p=document.querySelector('[data-original]');p.textContent=p.dataset.original;delete p.dataset.original;});
+  const refusalParagraph = await page.evaluate(() => {
+    const p=[...document.querySelectorAll('#atlas-lens-body p')].find(n=>/rate limited|permintaan dibatasi/i.test(n.textContent));
+    if (!p) return {found:false, text:(document.getElementById('atlas-lens-body')?.innerText || '').trim().slice(0,180)};
+    p.dataset.original=p.textContent;
+    p.textContent='Request rate limited. This address sent too many requests, so the server refused this one. Nothing was measured and nothing is missing — the same reading can be fetched again in about 47 seconds.';
+    return {found:true};
+  });
+  if (!refusalParagraph.found) {
+    record(where,'refusal reading budget bites',false,'no refusal paragraph to lengthen: '+(refusalParagraph.text || 'empty panel'));
+  } else {
+    const wordy=await page.evaluate(REFUSAL_AUDIT);
+    record(where,'refusal reading budget bites',wordy.reasonLines>3.1,`${wordy.reasonLines} old-copy lines`);
+    await page.evaluate(() => {const p=document.querySelector('[data-original]'); if (!p) return; p.textContent=p.dataset.original; delete p.dataset.original;});
+  }
   // Inject the old false claim into this refused fixture; the same checker must see it.
   await page.evaluate(() => { const p=document.createElement('p');p.id='refusal-mutant';p.textContent='0 current levels · 58 without a usable level';document.getElementById('atlas-lens-body').append(p); });
   const mutated=await page.evaluate(REFUSAL_AUDIT);
